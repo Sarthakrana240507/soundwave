@@ -15,6 +15,8 @@ const schema = z.object({
   COOKIE_DOMAIN: z.string().optional(),
   FIREBASE_SERVICE_ACCOUNT_BASE64: z.string().optional(),
   GOOGLE_APPLICATION_CREDENTIALS: z.string().optional(),
+  FIREBASE_WEB_API_KEY: z.string().optional(),
+  APP_WEB_URL: z.string().url().default('http://localhost:5173'),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().default(587),
   SMTP_USER: z.string().optional(),
