@@ -1,0 +1,18 @@
+# secrets
+.env
+.env.*
+!.env.example
+**/firebase-service-account.json
+*serviceAccount*.json
+*.pem
+*.key
+# deps / builds
+node_modules/
+dist/
+build/
+coverage/
+.dart_tool/
+.flutter-plugins*
+*.log
+.DS_Store
+uploads/

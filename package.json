@@ -1,0 +1,16 @@
+{
+    "name": "soundwave",
+    "version": "1.0.0",
+    "description": "Premium Full-Stack Music Streaming Platform",
+    "main": "index.js",
+    "scripts": {
+        "install-all": "npm install && cd backend && npm install && cd ../frontend-web && npm install",
+        "seed": "cd backend && node utils/seeder.js",
+        "backend": "cd backend && node server.js",
+        "frontend-web": "cd frontend-web && npm run dev",
+        "dev": "npx concurrently \"npm run backend\" \"npm run frontend-web\""
+    },
+    "dependencies": {
+        "concurrently": "^8.2.2"
+    }
+}
