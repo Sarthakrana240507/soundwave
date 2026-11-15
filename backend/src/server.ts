@@ -3,16 +3,20 @@ import { createApp } from './app.js';
 import { connectMongo, disconnectMongo } from './config/db.js';
 import { closeRedis, getRedis } from './config/redis.js';
 import { env } from './config/env.js';
+import { startWorker } from './jobs/queue.js';
+import './services/notification.service.js'; // registers background job handlers
 import { logger } from './utils/logger.js';
 
 async function main() {
   await connectMongo();
   getRedis();
+  const stopWorker = startWorker();
   const server = createServer(createApp());
   server.listen(env.PORT, () => logger.info({ port: env.PORT, env: env.NODE_ENV }, 'SoundWave API listening'));
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'Shutting down');
+    stopWorker();
     server.close();
     await Promise.allSettled([disconnectMongo(), closeRedis()]);
     process.exit(0);

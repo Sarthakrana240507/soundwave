@@ -10,6 +10,8 @@ export interface Mail {
 }
 
 export interface Mailer {
+  /** false when no transport is configured (callers can mark work as skipped instead of retrying forever). */
+  isConfigured?(): boolean;
   /** Resolves true only if the message was actually handed to a transport. */
   send(mail: Mail): Promise<boolean>;
 }
@@ -23,6 +25,10 @@ class SmtpMailer implements Mailer {
         auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
       })
     : null;
+
+  isConfigured() {
+    return this.transport !== null;
+  }
 
   async send(mail: Mail): Promise<boolean> {
     if (!this.transport) {

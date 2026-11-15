@@ -29,6 +29,8 @@ export const catalogController = {
   getArtist: asyncHandler(async (req, res) =>
     ok(res, await catalogService.getArtist((req.validated.params as Q<typeof v.idParams>).id, req.user!.id)),
   ),
+  shareSong: asyncHandler(async (req, res) => ok(res, await catalogService.shareLink('song', (req.validated.params as Q<typeof v.idParams>).id))),
+  shareAlbum: asyncHandler(async (req, res) => ok(res, await catalogService.shareLink('album', (req.validated.params as Q<typeof v.idParams>).id))),
   listGenres: asyncHandler(async (_req, res) => ok(res, await catalogService.listGenres())),
   followArtist: asyncHandler(async (req, res) =>
     ok(res, await catalogService.followArtist(req.user!.id, (req.validated.params as Q<typeof v.idParams>).id)),

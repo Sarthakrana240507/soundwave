@@ -5,6 +5,7 @@ import { albumsRouter, artistsRouter, genresRouter, songsRouter } from './catalo
 import { historyRouter, libraryRouter, playlistsRouter } from './library.routes.js';
 import { searchRouter } from './search.routes.js';
 import { recommendationRouter } from './recommendation.routes.js';
+import { downloadsRouter, notificationsRouter, socialRouter } from './social.routes.js';
 import { healthRouter } from './health.routes.js';
 import { userRouter } from './user.routes.js';
 
@@ -22,3 +23,6 @@ apiRouter.use('/library', libraryRouter);
 apiRouter.use('/history', historyRouter);
 apiRouter.use('/search', searchRouter);
 apiRouter.use('/recommendations', recommendationRouter);
+apiRouter.use('/social', socialRouter);
+apiRouter.use('/notifications', notificationsRouter);
+apiRouter.use('/downloads', downloadsRouter);

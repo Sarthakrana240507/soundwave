@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { Album, Artist, Genre, Song, User } from '../models/index.js';
 import { badRequest, forbidden, notFound } from '../utils/errors.js';
 import { catalogService, songPopulate, toSong } from './catalog.service.js';
+import { announceRelease } from './notification.service.js';
 import { storage } from './storage.service.js';
 import type { adminUpdateSongBody, createSongBody } from '../validators/catalog.validators.js';
 
@@ -72,6 +73,7 @@ export const songService = {
         status: actor.role === 'admin' ? 'approved' : 'pending', // artist uploads need moderation
       });
       await catalogService.refreshAlbumStats(doc.albumId);
+      if (doc.status === 'approved') await announceRelease(String(_id));
       const full = await Song.findById(_id).populate(songPopulate).lean();
       return toSong(full, true);
     } catch (e) {
@@ -88,8 +90,10 @@ export const songService = {
     }
     await assertRefs(String(song.artistId), patch.albumId, patch.genreIds);
     const before = song.albumId;
+    const wasApproved = song.status === 'approved';
     song.set(patch);
     await song.save();
+    if (!wasApproved && song.status === 'approved') await announceRelease(songId);
     await Promise.all([catalogService.refreshAlbumStats(song.albumId), before && String(before) !== String(song.albumId) ? catalogService.refreshAlbumStats(before) : undefined]);
     return toSong(await Song.findById(songId).populate(songPopulate).lean(), true);
   },

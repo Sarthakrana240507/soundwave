@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import { env } from '../config/env.js';
 import { Album, Artist, Follow, Genre, Song } from '../models/index.js';
 import { AppError, notFound } from '../utils/errors.js';
 import { keysetFilter, keysetResult } from '../utils/keyset.js';
@@ -112,6 +113,12 @@ export const catalogService = {
       Follow.exists({ followerId: viewerId, targetType: 'artist', targetId: id }),
     ]);
     return { ...toArtist(a), isFollowing: !!following, popularSongs: popular.map((s) => toSong(s)), albums: albums.map(toAlbum) };
+  },
+
+  async shareLink(type: 'song' | 'album', id: string) {
+    const exists = type === 'song' ? await Song.exists({ _id: id, status: 'approved' }) : await Album.exists({ _id: id, status: 'approved' });
+    if (!exists) throw notFound(type === 'song' ? 'Song' : 'Album');
+    return { url: `${env.APP_WEB_URL}/${type}/${id}` };
   },
 
   async listGenres() {

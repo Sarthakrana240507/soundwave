@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { Album, Artist, Follow, Like, Playlist, Song } from '../models/index.js';
 import { notFound } from '../utils/errors.js';
 import { decodeCursor } from '../utils/pagination.js';
+import { recordActivity } from './activity.service.js';
 import { songPopulate, toAlbum, toArtist, toSong } from './catalog.service.js';
 import type { likeBody } from '../validators/library.validators.js';
 
@@ -31,6 +32,7 @@ export const libraryService = {
       throw e;
     }
     await (model[t.targetType] as any).updateOne({ _id: t.targetId }, { $inc: { [counter[t.targetType]]: 1 } });
+    if (t.targetType === 'song') await recordActivity(userId, 'liked', 'song', t.targetId);
     return { liked: true, changed: true };
   },
 

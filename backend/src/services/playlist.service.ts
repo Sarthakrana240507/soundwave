@@ -4,7 +4,9 @@ import { Follow, Playlist, Song, User } from '../models/index.js';
 import { env } from '../config/env.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
 import { keysetFilter, keysetResult } from '../utils/keyset.js';
+import { recordActivity } from './activity.service.js';
 import { songPopulate, toSong } from './catalog.service.js';
+import { notify } from './notification.service.js';
 import type * as v from '../validators/library.validators.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -38,6 +40,7 @@ const toBrief = (p: any, userId: string) => ({
 export const playlistService = {
   async create(userId: string, input: z.infer<typeof v.createPlaylistBody>) {
     const pl = await Playlist.create({ ...input, ownerId: userId, history: [{ version: 1, action: 'create', by: userId }] });
+    if (pl.visibility === 'public') await recordActivity(userId, 'created_playlist', 'playlist', pl._id);
     return toBrief(pl.toObject(), userId);
   },
 
@@ -200,6 +203,8 @@ export const playlistService = {
     // Upsert permission: pull then push keeps one entry per user.
     await Playlist.updateOne({ _id: id }, { $pull: { collaborators: { userId: input.userId } } });
     await Playlist.updateOne({ _id: id }, { $push: { collaborators: input }, $set: { collaborative: true }, $inc: { version: 1 } });
+    const [pl, owner] = await Promise.all([Playlist.findById(id).select('name').lean(), User.findById(ownerId).select('displayName').lean()]);
+    await notify({ userId: input.userId, type: 'collaboration', title: 'Playlist invitation', body: `${owner?.displayName ?? 'Someone'} added you to "${pl?.name}" (${input.permission})`, data: { playlistId: id }, idempotencyKey: `collab:${id}:${input.userId}:${input.permission}` });
     return { userId: input.userId, permission: input.permission };
   },
 

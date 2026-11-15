@@ -17,6 +17,7 @@ songsRouter.get('/', validate({ query: v.songListQuery }), c.listSongs);
 songsRouter.post('/', requireRole('artist', 'admin'), uploadAudio, validate({ body: v.createSongBody }), songController.create, cleanupUploadOnError);
 songsRouter.get('/:id', idOnly, c.getSong);
 songsRouter.get('/:id/stream-url', idOnly, streamUrl);
+songsRouter.get('/:id/share', idOnly, c.shareSong);
 songsRouter.patch('/:id', requireRole('artist', 'admin'), validate({ params: v.idParams, body: v.updateSongBody }), songController.update);
 songsRouter.delete('/:id', requireRole('artist', 'admin'), idOnly, songController.remove);
 
@@ -24,6 +25,7 @@ export const albumsRouter = Router();
 albumsRouter.use(authenticate);
 albumsRouter.get('/', validate({ query: v.albumListQuery }), c.listAlbums);
 albumsRouter.get('/:id', idOnly, c.getAlbum);
+albumsRouter.get('/:id/share', idOnly, c.shareAlbum);
 
 export const artistsRouter = Router();
 artistsRouter.use(authenticate);

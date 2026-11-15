@@ -8,6 +8,7 @@ import { logger } from '../utils/logger.js';
 import { identity, type VerifiedIdentity } from './identity.service.js';
 import { getMailer, templates } from './mailer.service.js';
 import { tokenService, type SessionMeta } from './token.service.js';
+import { notify } from './notification.service.js';
 
 type UserDocument = NonNullable<Awaited<ReturnType<typeof userRepository.findById>>>;
 
@@ -34,6 +35,11 @@ export interface DeviceInput {
 async function issueSession(user: UserDocument, meta: SessionMeta, device: DeviceInput) {
   const { session, refreshToken } = await tokenService.createSession(String(user._id), meta);
   if (device.deviceId) {
+    const known = await Device.countDocuments({ userId: user._id });
+    const seen = known > 0 && (await Device.exists({ userId: user._id, deviceId: device.deviceId }));
+    if (known > 0 && !seen) {
+      await notify({ userId: String(user._id), type: 'security', title: 'New device signed in', body: `${device.deviceName ?? device.platform} signed in to your account`, idempotencyKey: `newdevice:${user._id}:${device.deviceId}` });
+    }
     await Device.updateOne(
       { userId: user._id, deviceId: device.deviceId },
       { $set: { platform: device.platform, name: device.deviceName, lastSeenAt: new Date() } },
