@@ -1,4 +1,5 @@
 import { Album, Artist, Genre, Playlist, SearchQuery, Song, User } from '../models/index.js';
+import { cached } from '../utils/cache.js';
 import { badRequest } from '../utils/errors.js';
 import { fuzzyMatch, normalize } from '../utils/fuzzy.js';
 import { songPopulate, toAlbum, toArtist, toSong } from './catalog.service.js';
@@ -161,7 +162,9 @@ export const searchService = {
   },
 
   /** Trending = distinct users searching a query in the last 7 days (so one person spamming can't trend a term). */
-  async trending(limit = 10) {
+  trending: (limit = 10) => cached(`trending:${limit}`, 60, () => searchService.loadTrending(limit)),
+
+  async loadTrending(limit = 10) {
     const since = new Date(Date.now() - 7 * 86_400_000);
     const rows = await SearchQuery.aggregate([
       { $match: { createdAt: { $gte: since } } },

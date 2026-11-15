@@ -4,10 +4,12 @@ import { cleanupUploadOnError, songController } from '../controllers/song.contro
 import { authenticate, requireRole } from '../middlewares/auth.js';
 import { uploadAudio } from '../middlewares/upload.js';
 import { validate } from '../middlewares/validate.js';
+import { mountAdminOps } from './ops.routes.js';
 import * as v from '../validators/catalog.validators.js';
 
 export const adminRouter = Router();
 adminRouter.use(authenticate, requireRole('admin'));
+mountAdminOps(adminRouter);
 
 adminRouter.get('/songs', validate({ query: v.adminSongListQuery }), songController.adminList);
 adminRouter.post('/songs', uploadAudio, validate({ body: v.createSongBody }), songController.create, cleanupUploadOnError);

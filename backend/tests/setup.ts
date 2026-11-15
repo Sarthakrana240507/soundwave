@@ -8,3 +8,4 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'sw-storage-'));
+process.env.PAYMENT_WEBHOOK_SECRET = 'whsec_test_secret_0123456789abcdef';

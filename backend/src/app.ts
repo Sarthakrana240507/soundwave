@@ -10,6 +10,7 @@ import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import { noSqlSanitize } from './middlewares/sanitize.js';
 import { requestId } from './middlewares/requestId.js';
 import { apiRouter } from './routes/index.js';
+import { paymentWebhook } from './routes/ops.routes.js';
 import { logger } from './utils/logger.js';
 
 export function createApp() {
@@ -27,6 +28,8 @@ export function createApp() {
     }),
   );
   app.use(compression());
+  // Webhook needs the raw bytes for signature verification, so it is mounted before the JSON parser.
+  app.post('/api/v1/webhooks/payments', ...paymentWebhook);
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(noSqlSanitize);

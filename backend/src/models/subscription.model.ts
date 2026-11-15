@@ -10,6 +10,7 @@ const schema = new Schema(
     currentPeriodEnd: Date,
     // Provider webhook event ids already applied (idempotent webhook processing).
     processedEventIds: [{ type: String }],
+    lastEventAt: Date, // ignore out-of-order (older) webhook deliveries
   },
   { timestamps: true },
 );

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { z } from 'zod';
 import { Album, Artist, Genre, User } from '../models/index.js';
+import { invalidate } from '../utils/cache.js';
 import { badRequest, conflict } from '../utils/errors.js';
 import { slugify } from '../utils/slug.js';
 import { toAlbum, toArtist } from './catalog.service.js';
@@ -21,6 +22,7 @@ export const catalogAdminService = {
   async createGenre(input: z.infer<typeof createGenreBody>) {
     try {
       const g = await Genre.create({ ...input, slug: slugify(input.name) });
+      await invalidate('genres');
       return { id: String(g._id), name: g.name, slug: g.slug, color: g.color ?? null, imageUrl: g.imageUrl ?? null };
     } catch (e) {
       if ((e as { code?: number }).code === 11000) throw conflict('Genre already exists');

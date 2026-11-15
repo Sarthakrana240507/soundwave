@@ -1,0 +1,42 @@
+import express, { Router } from 'express';
+import { adminOpsController as c, publicOpsController as p } from '../controllers/admin2.controller.js';
+import { authenticate, requireRole } from '../middlewares/auth.js';
+import { validate } from '../middlewares/validate.js';
+import { subscriptionService } from '../services/subscription.service.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import { idParams } from '../validators/catalog.validators.js';
+import * as v from '../validators/admin.validators.js';
+
+export const subscriptionsRouter = Router();
+subscriptionsRouter.use(authenticate);
+subscriptionsRouter.get('/plans', p.plans);
+subscriptionsRouter.get('/me', p.mySubscription);
+
+export const reportsRouter = Router();
+reportsRouter.use(authenticate);
+reportsRouter.post('/', validate({ body: v.reportBody }), p.report);
+
+export const artistDashboardRouter = Router();
+artistDashboardRouter.use(authenticate, requireRole('artist'));
+artistDashboardRouter.get('/analytics', validate({ query: v.analyticsQuery }), p.artistAnalytics);
+
+/** Mounted on the admin router (already behind authenticate + requireRole('admin')). */
+export function mountAdminOps(r: Router) {
+  r.get('/analytics', validate({ query: v.analyticsQuery }), c.analytics);
+  r.get('/users', validate({ query: v.userListQuery }), c.listUsers);
+  r.patch('/users/:id', validate({ params: idParams, body: v.updateUserBody }), c.updateUser);
+  r.post('/users/:id/plan', validate({ params: idParams, body: v.grantPlanBody }), c.grantPlan);
+  r.get('/subscriptions', validate({ query: v.pageQuery }), c.listSubscriptions);
+  r.get('/reports', validate({ query: v.reportListQuery }), c.listReports);
+  r.patch('/reports/:id', validate({ params: idParams, body: v.resolveReportBody }), c.resolveReport);
+  r.get('/audit-logs', validate({ query: v.auditQuery }), c.auditLogs);
+}
+
+/** Raw-body webhook handler: signature is computed over the exact bytes, so this must run before express.json(). */
+export const paymentWebhook = [
+  express.raw({ type: '*/*', limit: '100kb' }),
+  asyncHandler(async (req, res) => {
+    const result = await subscriptionService.handleWebhook(req.body as Buffer, req.header('stripe-signature'));
+    res.json({ received: true, ...result });
+  }),
+];

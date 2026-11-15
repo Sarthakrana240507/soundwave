@@ -1,5 +1,6 @@
 import { Types } from 'mongoose';
 import { env } from '../config/env.js';
+import { cached } from '../utils/cache.js';
 import { Album, Artist, Follow, Genre, Song } from '../models/index.js';
 import { AppError, notFound } from '../utils/errors.js';
 import { keysetFilter, keysetResult } from '../utils/keyset.js';
@@ -121,7 +122,9 @@ export const catalogService = {
     return { url: `${env.APP_WEB_URL}/${type}/${id}` };
   },
 
-  async listGenres() {
+  listGenres: () => cached('genres', 600, () => catalogService.loadGenres()),
+
+  async loadGenres() {
     const rows = await Genre.find().sort({ name: 1 }).lean();
     return rows.map((g: any) => ({ id: String(g._id), name: g.name, slug: g.slug, color: g.color ?? null, imageUrl: g.imageUrl ?? null }));
   },
