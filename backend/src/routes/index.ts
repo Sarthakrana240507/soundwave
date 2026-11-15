@@ -3,6 +3,8 @@ import { adminRouter } from './admin.routes.js';
 import { authRouter } from './auth.routes.js';
 import { albumsRouter, artistsRouter, genresRouter, songsRouter } from './catalog.routes.js';
 import { historyRouter, libraryRouter, playlistsRouter } from './library.routes.js';
+import { searchRouter } from './search.routes.js';
+import { recommendationRouter } from './recommendation.routes.js';
 import { healthRouter } from './health.routes.js';
 import { userRouter } from './user.routes.js';
 
@@ -18,3 +20,5 @@ apiRouter.use('/admin', adminRouter);
 apiRouter.use('/playlists', playlistsRouter);
 apiRouter.use('/library', libraryRouter);
 apiRouter.use('/history', historyRouter);
+apiRouter.use('/search', searchRouter);
+apiRouter.use('/recommendations', recommendationRouter);

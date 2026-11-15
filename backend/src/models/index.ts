@@ -17,3 +17,4 @@ export { Device } from './device.model.js';
 export { RefreshToken } from './refreshToken.model.js';
 export { ActivityEvent } from './activityEvent.model.js';
 export { AuditLog } from './auditLog.model.js';
+export { SearchQuery } from './searchQuery.model.js';
