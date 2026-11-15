@@ -1,3 +1,5 @@
+import '../features/rooms/presentation/pages/room_page.dart';
+import '../features/rooms/presentation/pages/rooms_page.dart';
 import '../features/playlist/presentation/pages/playlist_page.dart';
 import 'dart:async';
 
@@ -62,9 +64,11 @@ GoRouter buildRouter(AuthBloc auth) => GoRouter(
             StatefulShellBranch(routes: [GoRoute(path: '/home', builder: (_, _) => const HomePage())]),
             StatefulShellBranch(routes: [GoRoute(path: '/search', builder: (_, _) => const SearchPage())]),
             StatefulShellBranch(routes: [GoRoute(path: '/library', builder: (_, _) => const LibraryPage())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/rooms', builder: (_, _) => const RoomsPage())]),
             StatefulShellBranch(routes: [GoRoute(path: '/premium', builder: (_, _) => const PremiumPage())]),
           ],
         ),
+        GoRoute(path: '/room/:code', builder: (_, s) => RoomPage(code: s.pathParameters['code']!.toUpperCase())),
         GoRoute(path: '/playlist/:id', builder: (_, s) => PlaylistPage(id: s.pathParameters['id']!)),
         GoRoute(path: '/album/:id', builder: (_, s) => AlbumPage(id: s.pathParameters['id']!)),
         GoRoute(path: '/artist/:id', builder: (_, s) => ArtistPage(id: s.pathParameters['id']!)),
@@ -96,6 +100,7 @@ class _Shell extends StatelessWidget {
               NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
               NavigationDestination(icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.search_rounded), label: 'Search'),
               NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music_rounded), label: 'Your Library'),
+              NavigationDestination(icon: Icon(Icons.headphones_outlined), selectedIcon: Icon(Icons.headphones_rounded), label: 'Rooms'),
               NavigationDestination(icon: Icon(Icons.workspace_premium_outlined), selectedIcon: Icon(Icons.workspace_premium_rounded), label: 'Premium'),
             ],
           ),

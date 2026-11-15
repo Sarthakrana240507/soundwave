@@ -1,4 +1,6 @@
 import '../../features/playlist/data/playlist_repository_impl.dart';
+import '../../features/rooms/data/room_gateway_impl.dart';
+import '../../features/rooms/domain/rooms.dart';
 import '../../features/playlist/domain/playlist.dart';
 import 'package:flutter/foundation.dart';
 import 'dart:io';
@@ -44,6 +46,7 @@ Future<void> configureDependencies({required SoundWaveAudioHandler? audioHandler
     ..registerSingleton<LibraryRepository>(LibraryRepositoryImpl(getIt()))
     ..registerSingleton<HistoryRepository>(HistoryRepositoryImpl(getIt()))
     ..registerSingleton<PlaylistRepository>(PlaylistRepositoryImpl(getIt()))
+    ..registerSingleton<RoomGateway>(RoomGatewayImpl(getIt(), getIt()))
     ..registerSingleton<QueuePersistence>(QueuePersistence(prefs));
 
   // Offline copies need a private directory; browsers have none, so the feature is simply absent on web.

@@ -11,6 +11,7 @@ import 'features/home/presentation/bloc/home_cubit.dart';
 import 'features/music/domain/repositories.dart';
 import 'features/music/presentation/bloc/liked_cubit.dart';
 import 'features/player/domain/playback.dart';
+import 'features/rooms/domain/rooms.dart';
 import 'features/playlist/domain/playlist.dart';
 import 'features/playlist/presentation/bloc/playlist_cubits.dart';
 import 'features/player/presentation/bloc/player_cubit.dart';
@@ -60,6 +61,7 @@ class _SoundWaveAppState extends State<SoundWaveApp> {
             } else if (s.status == AuthStatus.unauthenticated) {
               context.read<LikedCubit>().clear();
               _bindDownloads(null);
+              if (getIt.isRegistered<RoomGateway>()) getIt<RoomGateway>().disconnect(); // the socket's token is no longer valid
             }
           },
           child: Builder(
