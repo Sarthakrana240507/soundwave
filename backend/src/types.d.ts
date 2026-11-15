@@ -5,7 +5,7 @@ declare global {
     interface Request {
       id: string;
       user?: AuthUser;
-      validated: { body?: any; query?: any; params?: any };
+      validated: { body?: unknown; query?: unknown; params?: unknown };
     }
   }
 }
