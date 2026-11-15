@@ -1,59 +1,31 @@
 # SoundWave
 
-"Your Personalized Music Streaming Experience"
+Music streaming & discovery platform (monorepo). **Status: in active development — see "Build status".**
 
-SoundWave is a full-stack music streaming platform with a shared Node/Express API, MongoDB persistence, Firebase Authentication, Firebase Cloud Messaging, Firebase Analytics hooks, a React web client, and a Flutter mobile shell.
-
-## Architecture
-
-- **Frontend (Web)**: React.js, Tailwind CSS, React Router, Axios
-- **Frontend (Mobile)**: Flutter, Dart
-- **Backend**: Node.js, Express.js
-- **Database**: MongoDB Atlas, Mongoose
-- **Firebase Services**: Authentication, Storage, Cloud Messaging, Analytics
-
-## Current Phase Coverage
-
-- Phase 10 Recommendations: generated from MongoDB listening history, liked songs, favorite genres, recent plays, popularity, and plays.
-- Phase 11 Offline Downloads: per-user/per-device download records with delete support.
-- Phase 12 Notifications: database notifications, read state, FCM token registration, admin send endpoint, and web push permission flow.
-- Phase 13 Admin Panel: catalog upload forms for songs, artists, albums, user list, and analytics metrics.
-- Phase 14 Analytics: event tracking and admin dashboard aggregation.
-- Phase 15 Testing: backend syntax check and React production build scripts.
-- Phase 16 Deployment: Firebase, MongoDB, and deployment docs under `docs/`.
-
-## Project Structure
-
-```text
-soundwave/
-├── frontend-web/    # React web application
-├── frontend-mobile/ # Flutter mobile application shell
-├── backend/         # Node.js/Express backend
-├── database/        # MongoDB notes and scripts
-└── docs/            # Setup and deployment docs
+```
+backend/            Node.js + Express + TypeScript modular monolith (MongoDB, Redis, Socket.IO)
+frontend/mobile/    Flutter app (Clean Architecture + BLoC)          — not started
+frontend/web/       React + TS + Vite listener web app               — not started
+frontend/admin/     React + TS admin / artist dashboard              — not started
+database/ docs/ docker/ postman/ .github/   supporting assets
+legacy/             Archived JS prototype (reference only; see git history `f86bb0c`)
 ```
 
-## Setup
+## Build status (verified, not aspirational)
+
+| Phase | Status |
+|---|---|
+| 1 Monorepo + tooling | Backend done; Flutter/React projects not yet initialised |
+| 2 Backend foundation | Done: env validation, pino logging, Helmet/CORS/rate-limit, NoSQL sanitiser, error envelope, health checks, JWT/RBAC middleware |
+| 3 Database | Done: all 19 Mongoose models, indexes, unique constraints. Seed scripts pending |
+| 4+ | Not started |
+
+## Backend quickstart
 
 ```bash
-npm run install-all
+cd backend
+cp .env.example .env     # fill in secrets
+npm install
+npm run dev              # needs MongoDB (local or Atlas); Redis optional
+npm test                 # uses mongodb-memory-server, no external services
 ```
-
-Copy `backend/.env.example` to `backend/.env` and `frontend-web/.env.example` to `frontend-web/.env`, then fill in Firebase and MongoDB values.
-
-## Run Locally
-
-```bash
-npm run dev
-```
-
-## Verification
-
-```bash
-cd backend && npm test
-cd frontend-web && npm run build
-```
-
-See `docs/firebase-setup.md`, `docs/mongodb-setup.md`, and `docs/deployment.md` for production setup.
-
-For Flutter setup, see `docs/mobile-setup.md`.
