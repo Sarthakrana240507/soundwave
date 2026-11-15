@@ -15,3 +15,14 @@ export async function makeCatalog() {
   const album = await Album.create({ title: 'Test Album', artistId: artist._id, releaseDate: new Date('2024-01-01') });
   return { genre, artist, album };
 }
+
+import type { Types } from 'mongoose';
+import { Song } from '../../src/models/index.js';
+export async function makeSong(artistId: Types.ObjectId, extra: Record<string, unknown> = {}) {
+  n++;
+  const doc = new Song({
+    title: `Song ${n}`, artistId, durationSec: 100, license: 'CC0', status: 'approved',
+    audio: { storage: 'local', key: `audio/fake-${n}.wav`, mimeType: 'audio/wav', sizeBytes: 100 }, ...extra,
+  });
+  return doc.save();
+}
