@@ -7,7 +7,7 @@ process.env.PORT ??= '4000';
 process.env.JWT_ACCESS_SECRET ??= 'e2e-access-secret-e2e-access-secret-123';
 process.env.STREAM_URL_SECRET ??= 'e2e-stream-secret-e2e-stream-secret-123';
 process.env.API_BASE_URL = `http://localhost:${process.env.PORT}`;
-process.env.CORS_ORIGINS = 'http://localhost:5173,http://127.0.0.1:5173';
+process.env.CORS_ORIGINS = 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://localhost:5180,http://127.0.0.1:5180'; // web, admin, flutter-web dev
 process.env.MONGODB_URI = 'mongodb://placeholder/e2e';
 delete process.env.REDIS_URL;
 

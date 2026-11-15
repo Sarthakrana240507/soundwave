@@ -1,0 +1,12 @@
+{
+  "name": "@soundwave/mobile-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Browser smoke tests for the Flutter app (web build) against the real backend",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

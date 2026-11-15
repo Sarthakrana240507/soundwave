@@ -1,0 +1,46 @@
+import 'package:flutter/foundation.dart';
+import 'package:get_it/get_it.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../config/env.dart';
+import '../../features/authentication/data/auth_repository_impl.dart';
+import '../../features/authentication/data/identity_services.dart';
+import '../../features/authentication/domain/auth.dart';
+import '../../features/authentication/presentation/bloc/auth_bloc.dart';
+import '../../features/music/data/repositories_impl.dart';
+import '../../features/music/domain/repositories.dart';
+import '../../features/player/data/audio_handler.dart';
+import '../../features/player/data/queue_persistence.dart';
+import '../../features/player/domain/playback.dart';
+import '../network/api_client.dart';
+import '../network/token_store.dart';
+
+final getIt = GetIt.instance;
+
+/// Composition root. Everything above the data layer depends on interfaces registered here, so tests can swap them.
+Future<void> configureDependencies({required SoundWaveAudioHandler? audioHandler, required bool firebaseReady}) async {
+  final prefs = await SharedPreferences.getInstance();
+  getIt
+    ..registerSingleton<SharedPreferences>(prefs)
+    ..registerSingleton<TokenStore>(SecureTokenStore())
+    ..registerSingleton<ApiClient>(ApiClient(getIt<TokenStore>()))
+    ..registerSingleton<IdentityService>(
+      Env.e2e ? HarnessIdentityService(Env.apiBaseUrl) : (firebaseReady ? FirebaseIdentityService(configured: true) : UnavailableIdentityService()),
+    )
+    ..registerSingleton<AuthRepository>(AuthRepositoryImpl(getIt(), getIt(), getIt(), prefs))
+    ..registerSingleton<CatalogRepository>(CatalogRepositoryImpl(getIt()))
+    ..registerSingleton<DiscoveryRepository>(DiscoveryRepositoryImpl(getIt()))
+    ..registerSingleton<SearchRepository>(SearchRepositoryImpl(getIt()))
+    ..registerSingleton<LibraryRepository>(LibraryRepositoryImpl(getIt()))
+    ..registerSingleton<HistoryRepository>(HistoryRepositoryImpl(getIt()))
+    ..registerSingleton<QueuePersistence>(QueuePersistence(prefs));
+
+  if (audioHandler != null) getIt.registerSingleton<PlaybackController>(audioHandler);
+
+  final auth = AuthBloc(getIt<AuthRepository>(), onSignedOut: () {
+    if (getIt.isRegistered<PlaybackController>()) getIt<PlaybackController>().stopAndClear();
+  });
+  getIt.registerSingleton<AuthBloc>(auth);
+  getIt<ApiClient>().onSessionExpired = () => auth.add(const AuthSessionExpired());
+  if (kDebugMode) debugPrint('API: ${Env.apiUrl}');
+}
