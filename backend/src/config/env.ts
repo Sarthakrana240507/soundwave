@@ -26,6 +26,8 @@ const schema = z.object({
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
   STREAM_URL_SECRET: z.string().min(32, 'STREAM_URL_SECRET must be at least 32 characters'),
+  STORAGE_DIR: z.string().default('./storage'),
+  UPLOAD_MAX_MB: z.coerce.number().int().positive().default(30),
   STREAM_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
 });
 

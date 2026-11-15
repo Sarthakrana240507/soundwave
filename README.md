@@ -19,7 +19,8 @@ legacy/             Archived JS prototype (reference only; see git history `f86b
 | 2 Backend foundation | Done: env validation, pino logging, Helmet/CORS/rate-limit, NoSQL sanitiser, error envelope, health checks, JWT/RBAC middleware |
 | 3 Database | Done: all 19 Mongoose models, indexes, unique constraints. Seed scripts pending |
 | 4 Authentication | Done and tested with a fake identity provider/mailer. NOT yet verified against real Firebase/SMTP (needs credentials) |
-| 5+ | Not started |
+| 5 Music catalog | Done: genres/artists/albums/songs read APIs (keyset pagination), artist+admin upload with magic-byte validation and moderation, signed + Range streaming, entitlement check, seed (synthetic CC0 audio), `make-admin` script. **Local-disk storage only** — Cloudinary/S3 drivers not implemented |
+| 6+ | Not started |
 
 ## Backend quickstart
 
