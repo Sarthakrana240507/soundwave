@@ -1,3 +1,4 @@
+import '../features/playlist/presentation/pages/playlist_page.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -64,6 +65,7 @@ GoRouter buildRouter(AuthBloc auth) => GoRouter(
             StatefulShellBranch(routes: [GoRoute(path: '/premium', builder: (_, _) => const PremiumPage())]),
           ],
         ),
+        GoRoute(path: '/playlist/:id', builder: (_, s) => PlaylistPage(id: s.pathParameters['id']!)),
         GoRoute(path: '/album/:id', builder: (_, s) => AlbumPage(id: s.pathParameters['id']!)),
         GoRoute(path: '/artist/:id', builder: (_, s) => ArtistPage(id: s.pathParameters['id']!)),
         GoRoute(path: '/genre/:id', builder: (_, s) => GenrePage(id: s.pathParameters['id']!, name: s.uri.queryParameters['name'] ?? 'Genre')),

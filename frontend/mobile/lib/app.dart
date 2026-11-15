@@ -9,6 +9,8 @@ import 'features/home/presentation/bloc/home_cubit.dart';
 import 'features/music/domain/repositories.dart';
 import 'features/music/presentation/bloc/liked_cubit.dart';
 import 'features/player/domain/playback.dart';
+import 'features/playlist/domain/playlist.dart';
+import 'features/playlist/presentation/bloc/playlist_cubits.dart';
 import 'features/player/presentation/bloc/player_cubit.dart';
 import 'features/search/presentation/bloc/search_cubit.dart';
 import 'theme/app_theme.dart';
@@ -30,6 +32,7 @@ class _SoundWaveAppState extends State<SoundWaveApp> {
           BlocProvider.value(value: _auth),
           BlocProvider(create: (_) => PlayerCubit(getIt<PlaybackController>())),
           BlocProvider(create: (_) => LikedCubit(getIt<LibraryRepository>())),
+          BlocProvider(create: (_) => PlaylistsCubit(getIt<PlaylistRepository>())),
           BlocProvider(create: (_) => HomeCubit(getIt(), getIt())),
           BlocProvider(create: (_) => SearchCubit(getIt<SearchRepository>())),
         ],
@@ -39,6 +42,7 @@ class _SoundWaveAppState extends State<SoundWaveApp> {
           listener: (context, s) {
             if (s.status == AuthStatus.authenticated) {
               context.read<LikedCubit>().load();
+              context.read<PlaylistsCubit>().load();
               context.read<HomeCubit>().load();
             } else if (s.status == AuthStatus.unauthenticated) {
               context.read<LikedCubit>().clear();

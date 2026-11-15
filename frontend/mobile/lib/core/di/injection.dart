@@ -1,3 +1,5 @@
+import '../../features/playlist/data/playlist_repository_impl.dart';
+import '../../features/playlist/domain/playlist.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,6 +35,7 @@ Future<void> configureDependencies({required SoundWaveAudioHandler? audioHandler
     ..registerSingleton<SearchRepository>(SearchRepositoryImpl(getIt()))
     ..registerSingleton<LibraryRepository>(LibraryRepositoryImpl(getIt()))
     ..registerSingleton<HistoryRepository>(HistoryRepositoryImpl(getIt()))
+    ..registerSingleton<PlaylistRepository>(PlaylistRepositoryImpl(getIt()))
     ..registerSingleton<QueuePersistence>(QueuePersistence(prefs));
 
   if (audioHandler != null) getIt.registerSingleton<PlaybackController>(audioHandler);
