@@ -214,6 +214,7 @@ describe('secure streaming', () => {
     expect(res.headers['accept-ranges']).toBe('bytes');
     expect(res.headers['content-type']).toBe('audio/wav');
     expect(res.headers['cache-control']).toMatch(/no-store/);
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin'); // lets a web player on another origin use <audio>
     expect(Buffer.compare(res.body as Buffer, wav)).toBe(0);
   });
 

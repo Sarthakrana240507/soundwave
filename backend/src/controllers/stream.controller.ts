@@ -57,6 +57,9 @@ export const stream: RequestHandler = asyncHandler(async (req, res) => {
   res.setHeader('Content-Type', song.audio!.mimeType);
   res.setHeader('Cache-Control', 'private, no-store'); // authorised content must not sit in shared caches
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  // Helmet defaults to same-origin, which would stop a web player on another origin from loading this in <audio>.
+  // Access is already gated by the signed URL / bearer token, so cross-origin embedding is intended here.
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
 
   if (range === 'invalid') {
     res.setHeader('Content-Range', `bytes */${size}`);

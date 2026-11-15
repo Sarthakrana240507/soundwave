@@ -1,0 +1,61 @@
+/**
+ * E2E harness: the REAL app (Express + Socket.IO + Mongoose) on an in-memory MongoDB, with the Firebase verifier and
+ * mailer replaced by in-memory fakes. Never used in production. Run with: npx tsx tests/e2e/server.ts
+ */
+process.env.NODE_ENV = 'test';
+process.env.PORT ??= '4000';
+process.env.JWT_ACCESS_SECRET ??= 'e2e-access-secret-e2e-access-secret-123';
+process.env.STREAM_URL_SECRET ??= 'e2e-stream-secret-e2e-stream-secret-123';
+process.env.API_BASE_URL = `http://localhost:${process.env.PORT}`;
+process.env.CORS_ORIGINS = 'http://localhost:5173,http://127.0.0.1:5173';
+process.env.MONGODB_URI = 'mongodb://placeholder/e2e';
+delete process.env.REDIS_URL;
+
+const { mkdtempSync } = await import('node:fs');
+const { tmpdir } = await import('node:os');
+const { join } = await import('node:path');
+process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'sw-e2e-'));
+
+const { default: express } = await import('express');
+const { createServer } = await import('node:http');
+const mongoose = (await import('mongoose')).default;
+const { MongoMemoryServer } = await import('mongodb-memory-server');
+const { createApp } = await import('../../src/app.js');
+const { attachSocket } = await import('../../src/socket/index.js');
+const { setIdentityProvider } = await import('../../src/services/identity.service.js');
+const { setMailer } = await import('../../src/services/mailer.service.js');
+const { seedCatalog } = await import('../../src/scripts/seedData.js');
+const { User } = await import('../../src/models/index.js');
+const { drain, startWorker } = await import('../../src/jobs/queue.js');
+await import('../../src/services/notification.service.js');
+const { FakeIdentity, OutboxMailer } = await import('../helpers/fakes.js');
+
+const mongod = await MongoMemoryServer.create();
+await mongoose.connect(mongod.getUri(), { dbName: 'soundwave_e2e' });
+await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
+const idp = new FakeIdentity();
+const mail = new OutboxMailer();
+setIdentityProvider(idp);
+setMailer(mail);
+await seedCatalog();
+startWorker(500);
+
+const root = express();
+root.use(express.json());
+// test-only helpers (this file is never imported by the production entrypoint)
+root.post('/__e2e/signin', (req, res) => {
+  try { res.json({ idToken: idp.signIn(req.body.email, req.body.password) }); } catch { res.status(401).json({ error: 'bad credentials' }); }
+});
+root.post('/__e2e/google', (req, res) => res.json({ idToken: idp.googleSignIn(req.body.email, req.body.name) }));
+root.post('/__e2e/verify', (req, res) => { idp.markVerified(req.body.email); res.json({ ok: true }); });
+root.post('/__e2e/plan', async (req, res) => { await User.updateOne({ email: req.body.email }, { plan: req.body.plan }); res.json({ ok: true }); });
+root.post('/__e2e/drain', async (_req, res) => res.json({ ran: await drain() }));
+root.get('/__e2e/mail', (_req, res) => res.json(mail.sent));
+root.use(createApp());
+
+const server = createServer(root);
+await attachSocket(server);
+server.listen(Number(process.env.PORT), () => console.log(`E2E backend ready on :${process.env.PORT}`));
+const stop = async () => { server.close(); await mongoose.disconnect(); await mongod.stop(); process.exit(0); };
+process.on('SIGTERM', stop);
+process.on('SIGINT', stop);

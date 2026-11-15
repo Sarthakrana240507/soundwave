@@ -5,7 +5,7 @@ Music streaming & discovery platform (monorepo). **Status: in active development
 ```
 backend/            Node.js + Express + TypeScript modular monolith (MongoDB, Redis, Socket.IO)
 frontend/mobile/    Flutter app (Clean Architecture + BLoC)          — not started
-frontend/web/       React + TS + Vite listener web app               — not started
+frontend/web/       React + TS + Vite listener web app
 frontend/admin/     React + TS admin / artist dashboard              — not started
 database/ docs/ docker/ postman/ .github/   supporting assets
 legacy/             Archived JS prototype (reference only; see git history `f86bb0c`)
@@ -23,7 +23,8 @@ legacy/             Archived JS prototype (reference only; see git history `f86b
 | 8-9 Playlists, library, history, search, recommendations | Done and tested (125 tests). Search is regex + edit-distance fuzzy over a bounded pool (no dedicated engine). No Redis caching yet |
 | Social, notifications, downloads, subscriptions, admin, realtime rooms | Done and tested: follow graph + activity feed, durable job queue (email/push), FCM + SMTP providers (skip cleanly when unconfigured), entitlement-checked downloads, signed payment webhooks, admin console APIs, Socket.IO rooms with Redis adapter |
 | API docs | `docs/api/openapi.json` + Postman collection are generated from the live routes/validators (`npm run docs:gen`); Swagger UI at `/api/docs` outside production |
-| Clients (Flutter, web, admin) | Not started |
+| Web app (`frontend/web`) | Built and verified: 34 unit/component tests + 12 Playwright E2E tests against the real backend (in-memory DB, fake identity provider). Firebase sign-in itself is NOT verified (needs your Firebase project). No admin UI yet |
+| Admin dashboard, Flutter app | Not started |
 
 ## Backend quickstart
 
@@ -33,4 +34,15 @@ cp .env.example .env     # fill in secrets
 npm install
 npm run dev              # needs MongoDB (local or Atlas); Redis optional
 npm test                 # uses mongodb-memory-server, no external services
+```
+
+## Web app quickstart
+
+```bash
+cd frontend/web
+cp .env.example .env      # Firebase web config (see docs); API is proxied to :4000 in dev
+npm install
+npm run dev               # needs the backend running
+npm test                  # unit/component tests
+npm run e2e               # Playwright; boots a test backend + dev server itself
 ```

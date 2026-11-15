@@ -7,6 +7,8 @@ import { usePlayer } from './store';
 /** One shared <audio> element. Streaming is via short-lived signed URLs, so the browser does range requests itself. */
 export const audio = new Audio();
 audio.preload = 'auto';
+// E2E builds expose the element so browser tests can assert real playback; compiled out otherwise.
+if (import.meta.env.VITE_E2E === 'true') (window as unknown as { __audio: HTMLAudioElement }).__audio = audio;
 
 let started = false;
 let loadedFor = '';
@@ -128,15 +130,20 @@ export function startEngine() {
   audio.addEventListener('ended', () => { void report(true); usePlayer.getState().next(true); });
   audio.addEventListener('error', () => void remint());
 
-  let prev = usePlayer.getState();
+  let last = usePlayer.getState();
   usePlayer.subscribe((s) => {
+    // Snapshot-and-advance FIRST: side effects below call setState, which re-enters this subscriber.
+    // If `last` were updated at the end, the re-entrant call would see a stale loadToken and recurse forever.
+    const prev = last;
+    last = s;
     const cur = s.queue[s.index];
-    if (s.loadToken !== prev.loadToken) {
+    const tokenChanged = s.loadToken !== prev.loadToken;
+    if (tokenChanged) {
       updateMediaSession();
       if (s.repeat === 'one' && cur && loadedFor === cur.id && s.seekTo === 0 && audio.src) {
         void report(true);
         audio.currentTime = 0;
-        track = cur ? { id: cur.id, listened: 0, lastTick: 0, startedAt: Date.now(), reported: false } : null;
+        track = { id: cur.id, listened: 0, lastTick: 0, startedAt: Date.now(), reported: false };
         void audio.play();
       } else void loadCurrent();
     }
@@ -154,8 +161,7 @@ export function startEngine() {
     }
     if (s.speed !== prev.speed) audio.playbackRate = s.speed;
     // restored-but-idle session: first Play must load the source
-    if (s.playing && !prev.playing && !audio.src && cur) void loadCurrent();
-    prev = s;
+    if (!tokenChanged && s.playing && !prev.playing && !audio.src && cur) void loadCurrent();
   });
   const s0 = usePlayer.getState();
   audio.volume = s0.volume;
