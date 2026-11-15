@@ -40,7 +40,10 @@ setMailer(mail);
 await seedCatalog();
 startWorker(500);
 
+const { default: cors } = await import('cors');
 const root = express();
+// The /__e2e helpers sit outside the app's own CORS middleware; cross-origin test clients (Flutter web) need it too.
+root.use(cors({ origin: process.env.CORS_ORIGINS!.split(','), credentials: true }));
 root.use(express.json());
 // test-only helpers (this file is never imported by the production entrypoint)
 root.post('/__e2e/signin', (req, res) => {

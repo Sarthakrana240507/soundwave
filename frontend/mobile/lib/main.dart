@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
@@ -14,6 +15,9 @@ import 'features/player/data/queue_persistence.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Browser tests read the accessibility tree; build it up front instead of waiting for a screen reader to ask.
+  // `Env.e2e` is a compile-time constant, so this is removed from real builds.
+  if (Env.e2e) SemanticsBinding.instance.ensureSemantics();
 
   var firebaseReady = false;
   if (Env.firebaseConfigured && !Env.e2e) {
