@@ -7,6 +7,7 @@ import { keysetFilter, keysetResult } from '../utils/keyset.js';
 import { recordActivity } from './activity.service.js';
 import { songPopulate, toSong } from './catalog.service.js';
 import { notify } from './notification.service.js';
+import { emitToRoom } from '../socket/emitter.js';
 import type * as v from '../validators/library.validators.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -152,7 +153,10 @@ export const playlistService = {
         { $set, $inc: { version: 1 }, $push: { history: { $each: [{ version: pl.version + 1, action, by: userId, at: new Date() }], $slice: -100 } } },
         { returnDocument: 'after', runValidators: true },
       ).select('-history').lean();
-      if (res) return { id, version: res.version, trackCount: res.items.length };
+      if (res) {
+        emitToRoom(`playlist:${id}`, 'playlist:updated', { playlistId: id, version: res.version, action, by: userId });
+        return { id, version: res.version, trackCount: res.items.length };
+      }
       if (expectedVersion !== undefined) {
         const cur = await Playlist.findById(id).select('version').lean();
         throw new AppError(409, 'VERSION_CONFLICT', 'Playlist was modified by someone else', { currentVersion: cur?.version });
@@ -205,6 +209,7 @@ export const playlistService = {
     await Playlist.updateOne({ _id: id }, { $push: { collaborators: input }, $set: { collaborative: true }, $inc: { version: 1 } });
     const [pl, owner] = await Promise.all([Playlist.findById(id).select('name').lean(), User.findById(ownerId).select('displayName').lean()]);
     await notify({ userId: input.userId, type: 'collaboration', title: 'Playlist invitation', body: `${owner?.displayName ?? 'Someone'} added you to "${pl?.name}" (${input.permission})`, data: { playlistId: id }, idempotencyKey: `collab:${id}:${input.userId}:${input.permission}` });
+    emitToRoom(`playlist:${id}`, 'playlist:updated', { playlistId: id, action: 'collaborators', by: ownerId });
     return { userId: input.userId, permission: input.permission };
   },
 

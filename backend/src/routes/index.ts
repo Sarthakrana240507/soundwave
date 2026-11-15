@@ -7,6 +7,7 @@ import { searchRouter } from './search.routes.js';
 import { recommendationRouter } from './recommendation.routes.js';
 import { downloadsRouter, notificationsRouter, socialRouter } from './social.routes.js';
 import { artistDashboardRouter, reportsRouter, subscriptionsRouter } from './ops.routes.js';
+import { roomsRouter } from './room.routes.js';
 import { healthRouter } from './health.routes.js';
 import { userRouter } from './user.routes.js';
 
@@ -30,3 +31,4 @@ apiRouter.use('/downloads', downloadsRouter);
 apiRouter.use('/subscriptions', subscriptionsRouter);
 apiRouter.use('/reports', reportsRouter);
 apiRouter.use('/artist-dashboard', artistDashboardRouter);
+apiRouter.use('/rooms', roomsRouter);

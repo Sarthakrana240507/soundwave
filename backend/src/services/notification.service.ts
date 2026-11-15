@@ -4,6 +4,7 @@ import { enqueue, registerHandler } from '../jobs/queue.js';
 import { env } from '../config/env.js';
 import { notFound } from '../utils/errors.js';
 import { decodeCursor } from '../utils/pagination.js';
+import { emitToUser } from '../socket/emitter.js';
 import { getMailer, type Mail } from './mailer.service.js';
 import { getPush } from './push.service.js';
 
@@ -37,6 +38,7 @@ export async function notify(n: NotifyInput): Promise<'sent' | 'duplicate' | 'su
     if ((e as { code?: number }).code === 11000) return 'duplicate';
     throw e;
   }
+  emitToUser(n.userId, 'notification:new', { id: String(doc._id), type: n.type, title: n.title, body: n.body ?? null, data: n.data ?? null, createdAt: (doc as unknown as { createdAt: Date }).createdAt });
   if (user.notificationPrefs?.push !== false) await enqueue('push', { userId: n.userId, title: n.title, body: n.body, data: { ...n.data, type: n.type, notificationId: String(doc._id) } }, { dedupeKey: `push:${doc._id}` });
   if (EMAILED.includes(n.type) && user.notificationPrefs?.email !== false) {
     await enqueue('email', { to: user.email, subject: n.title, text: `${n.title}\n\n${n.body ?? ''}\n${env.APP_WEB_URL}`, html: `<p><b>${esc(n.title)}</b></p><p>${esc(n.body ?? '')}</p>` } satisfies Mail, { dedupeKey: `email:${doc._id}` });
