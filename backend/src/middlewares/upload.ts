@@ -23,7 +23,7 @@ const uploader = multer({
   limits: { fileSize: env.UPLOAD_MAX_MB * 1024 * 1024, files: 1, fields: 20, fieldSize: 10_000 },
 });
 
-export const uploadAudio: RequestHandler = (req, res, next) => {
+export const uploadAudio: RequestHandler = Object.assign((req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1], next: Parameters<RequestHandler>[2]) => {
   uploader.single('audio')(req, res, async (err) => {
     if (err) {
       if (err instanceof multer.MulterError) {
@@ -49,4 +49,4 @@ export const uploadAudio: RequestHandler = (req, res, next) => {
       await fh.close();
     }
   });
-};
+}, { __multipart: 'audio' as const });

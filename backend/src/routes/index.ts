@@ -11,24 +11,28 @@ import { roomsRouter } from './room.routes.js';
 import { healthRouter } from './health.routes.js';
 import { userRouter } from './user.routes.js';
 
+export const mounts: [string, Router][] = [
+  ['/health', healthRouter],
+  ['/auth', authRouter],
+  ['/users', userRouter],
+  ['/songs', songsRouter],
+  ['/albums', albumsRouter],
+  ['/artists', artistsRouter],
+  ['/genres', genresRouter],
+  ['/admin', adminRouter],
+  ['/playlists', playlistsRouter],
+  ['/library', libraryRouter],
+  ['/history', historyRouter],
+  ['/search', searchRouter],
+  ['/recommendations', recommendationRouter],
+  ['/social', socialRouter],
+  ['/notifications', notificationsRouter],
+  ['/downloads', downloadsRouter],
+  ['/subscriptions', subscriptionsRouter],
+  ['/reports', reportsRouter],
+  ['/artist-dashboard', artistDashboardRouter],
+  ['/rooms', roomsRouter],
+];
+
 export const apiRouter = Router();
-apiRouter.use('/health', healthRouter);
-apiRouter.use('/auth', authRouter);
-apiRouter.use('/users', userRouter);
-apiRouter.use('/songs', songsRouter);
-apiRouter.use('/albums', albumsRouter);
-apiRouter.use('/artists', artistsRouter);
-apiRouter.use('/genres', genresRouter);
-apiRouter.use('/admin', adminRouter);
-apiRouter.use('/playlists', playlistsRouter);
-apiRouter.use('/library', libraryRouter);
-apiRouter.use('/history', historyRouter);
-apiRouter.use('/search', searchRouter);
-apiRouter.use('/recommendations', recommendationRouter);
-apiRouter.use('/social', socialRouter);
-apiRouter.use('/notifications', notificationsRouter);
-apiRouter.use('/downloads', downloadsRouter);
-apiRouter.use('/subscriptions', subscriptionsRouter);
-apiRouter.use('/reports', reportsRouter);
-apiRouter.use('/artist-dashboard', artistDashboardRouter);
-apiRouter.use('/rooms', roomsRouter);
+for (const [prefix, router] of mounts) apiRouter.use(prefix, router);

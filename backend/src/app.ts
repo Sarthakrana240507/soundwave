@@ -5,7 +5,9 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
-import { corsOrigins, env } from './config/env.js';
+import swaggerUi from 'swagger-ui-express';
+import { buildOpenApi } from './docs/openapi.js';
+import { corsOrigins, env, isProd } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import { noSqlSanitize } from './middlewares/sanitize.js';
 import { requestId } from './middlewares/requestId.js';
@@ -44,6 +46,11 @@ export function createApp() {
     }),
   );
 
+  if (!isProd) {
+    // Interactive docs generated from the live routes. Disabled in production (spec ships as docs/api/openapi.json).
+    app.get('/api/openapi.json', (_req, res) => res.json(buildOpenApi()));
+    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(buildOpenApi(), { customSiteTitle: 'SoundWave API' }));
+  }
   app.use('/api/v1', apiRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);

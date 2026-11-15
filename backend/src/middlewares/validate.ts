@@ -8,9 +8,8 @@ interface Schemas {
 }
 
 /** Parsed (and stripped) values land on req.validated; raw req.* is never trusted afterwards. */
-export const validate =
-  (schemas: Schemas): RequestHandler =>
-  (req, _res, next) => {
+export const validate = (schemas: Schemas): RequestHandler => {
+  const handler: RequestHandler = (req, _res, next) => {
     try {
       req.validated = {
         body: schemas.body?.parse(req.body),
@@ -22,3 +21,5 @@ export const validate =
       next(e);
     }
   };
+  return Object.assign(handler, { __schemas: schemas });
+};

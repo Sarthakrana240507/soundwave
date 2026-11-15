@@ -29,7 +29,7 @@ export const streamUrl: RequestHandler = asyncHandler(async (req, res) => {
 });
 
 /** Accepts EITHER a Bearer access token OR a valid signed URL. Never an unauthenticated request. */
-export const streamAuth: RequestHandler = (req, _res, next) => {
+export const streamAuth: RequestHandler = Object.assign((req: Parameters<RequestHandler>[0], _res: Parameters<RequestHandler>[1], next: Parameters<RequestHandler>[2]) => {
   try {
     const q = req.query as { uid?: string; exp?: string; sig?: string };
     if (q.sig) {
@@ -43,7 +43,7 @@ export const streamAuth: RequestHandler = (req, _res, next) => {
   } catch (e) {
     next(e);
   }
-};
+}, { __auth: 'bearer-or-signed' as const });
 
 export const stream: RequestHandler = asyncHandler(async (req, res) => {
   const { id } = req.validated.params as z.infer<typeof idParams>;

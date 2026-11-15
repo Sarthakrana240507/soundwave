@@ -21,7 +21,8 @@ legacy/             Archived JS prototype (reference only; see git history `f86b
 | 4 Authentication | Done and tested with a fake identity provider/mailer. NOT yet verified against real Firebase/SMTP (needs credentials) |
 | 5 Music catalog | Done: genres/artists/albums/songs read APIs (keyset pagination), artist+admin upload with magic-byte validation and moderation, signed + Range streaming, entitlement check, seed (synthetic CC0 audio), `make-admin` script. **Local-disk storage only** — Cloudinary/S3 drivers not implemented |
 | 8-9 Playlists, library, history, search, recommendations | Done and tested (125 tests). Search is regex + edit-distance fuzzy over a bounded pool (no dedicated engine). No Redis caching yet |
-| Remaining backend | Social/activity feed, notifications + FCM, downloads, subscriptions/entitlements, Socket.IO rooms, admin analytics, OpenAPI |
+| Social, notifications, downloads, subscriptions, admin, realtime rooms | Done and tested: follow graph + activity feed, durable job queue (email/push), FCM + SMTP providers (skip cleanly when unconfigured), entitlement-checked downloads, signed payment webhooks, admin console APIs, Socket.IO rooms with Redis adapter |
+| API docs | `docs/api/openapi.json` + Postman collection are generated from the live routes/validators (`npm run docs:gen`); Swagger UI at `/api/docs` outside production |
 | Clients (Flutter, web, admin) | Not started |
 
 ## Backend quickstart

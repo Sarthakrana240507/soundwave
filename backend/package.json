@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed": "tsx src/scripts/seed.ts",
+    "docs:gen": "tsx src/scripts/gen-docs.ts",
     "make-admin": "tsx src/scripts/make-admin.ts"
   },
   "dependencies": {

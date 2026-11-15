@@ -30,7 +30,7 @@ export function verifyAccessToken(token: string): AuthUser {
 }
 
 /** Role comes from the signed token only — never from request input. */
-export const authenticate: RequestHandler = (req, _res, next) => {
+export const authenticate: RequestHandler = Object.assign((req: Parameters<RequestHandler>[0], _res: Parameters<RequestHandler>[1], next: Parameters<RequestHandler>[2]) => {
   const h = req.header('authorization');
   if (!h?.startsWith('Bearer ')) return next(unauthorized());
   try {
@@ -39,12 +39,14 @@ export const authenticate: RequestHandler = (req, _res, next) => {
   } catch (e) {
     next(e);
   }
-};
+}, { __auth: 'bearer' as const });
 
-export const requireRole =
-  (...roles: Role[]): RequestHandler =>
-  (req, _res, next) => {
-    if (!req.user) return next(unauthorized());
-    if (!roles.includes(req.user.role)) return next(forbidden());
-    next();
-  };
+export const requireRole = (...roles: Role[]): RequestHandler =>
+  Object.assign(
+    ((req, _res, next) => {
+      if (!req.user) return next(unauthorized());
+      if (!roles.includes(req.user.role)) return next(forbidden());
+      next();
+    }) as RequestHandler,
+    { __roles: roles },
+  );
