@@ -9,6 +9,7 @@ import 'package:soundwave_mobile/core/error/app_exception.dart';
 import 'package:soundwave_mobile/features/authentication/domain/auth.dart';
 import 'package:soundwave_mobile/features/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:soundwave_mobile/features/authentication/presentation/pages/auth_pages.dart';
+import 'package:soundwave_mobile/features/downloads/presentation/bloc/downloads_cubit.dart';
 import 'package:soundwave_mobile/features/home/presentation/bloc/home_cubit.dart';
 import 'package:soundwave_mobile/features/home/presentation/pages/home_page.dart';
 import 'package:soundwave_mobile/features/music/domain/entities.dart';
@@ -48,7 +49,7 @@ Widget host(Widget child, {List<Widget Function(Widget)> wrappers = const []}) {
   final player = PlayerCubit(playback);
   final liked = LikedCubit(library);
   final app = MultiBlocProvider(
-    providers: [BlocProvider<PlayerCubit>.value(value: player), BlocProvider<LikedCubit>.value(value: liked)],
+    providers: [BlocProvider<PlayerCubit>.value(value: player), BlocProvider<LikedCubit>.value(value: liked), BlocProvider<DownloadsCubit>(create: (_) => DownloadsCubit(null))],
     child: MaterialApp.router(
       theme: AppTheme.dark(),
       routerConfig: GoRouter(routes: [

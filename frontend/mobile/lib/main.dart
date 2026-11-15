@@ -9,9 +9,11 @@ import 'config/env.dart';
 import 'core/di/injection.dart';
 import 'core/network/api_client.dart';
 import 'core/network/token_store.dart';
+import 'features/downloads/data/download_manager.dart';
 import 'features/music/data/repositories_impl.dart';
 import 'features/player/data/audio_handler.dart';
 import 'features/player/data/queue_persistence.dart';
+import 'features/player/domain/playback.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,7 +37,9 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final api = ApiClient(SecureTokenStore());
   final handler = await AudioService.init(
-    builder: () => SoundWaveAudioHandler(catalog: CatalogRepositoryImpl(api), history: HistoryRepositoryImpl(api), persistence: QueuePersistence(prefs)),
+    builder: () => SoundWaveAudioHandler(catalog: CatalogRepositoryImpl(api), history: HistoryRepositoryImpl(api), persistence: QueuePersistence(prefs),
+      local: LazyMediaResolver(() => getIt.isRegistered<DownloadManager>() ? getIt<DownloadManager>() : null),
+    ),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'app.soundwave.playback',
       androidNotificationChannelName: 'SoundWave playback',

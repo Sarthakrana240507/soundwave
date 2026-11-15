@@ -1,3 +1,5 @@
+import '../../../downloads/domain/downloads.dart';
+import '../../../downloads/presentation/widgets/download_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -58,6 +60,7 @@ class AlbumPage extends StatelessWidget {
                   return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
                     _Hero(id: a.id, title: a.title, kicker: a.type, imageUrl: a.coverUrl, meta: '${a.artist?.name ?? ''} · ${a.releaseDate.year} · ${a.trackCount} songs · ${fmtDuration(a.durationSec)}', actions: [
                       FilledButton.icon(onPressed: a.tracks.isEmpty ? null : () => context.read<PlayerCubit>().play(a.tracks, source: 'album ${a.title}'), icon: const Icon(Icons.play_arrow_rounded), label: const Text('Play')),
+                      DownloadAllButton(target: DownloadTarget.album(a.id), songs: a.tracks),
                     ]),
                     if (a.tracks.isEmpty) const EmptyView(title: 'No tracks yet', body: 'This album has no approved tracks.') else for (var i = 0; i < a.tracks.length; i++) SongTile(song: a.tracks[i], queue: a.tracks, index: i, source: 'album ${a.title}', showIndex: true),
                   ]);

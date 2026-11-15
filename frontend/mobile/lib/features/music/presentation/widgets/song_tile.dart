@@ -7,6 +7,9 @@ import '../../../../core/utils/format.dart';
 import '../../../player/presentation/bloc/player_cubit.dart';
 import '../../domain/entities.dart';
 import '../../../playlist/presentation/widgets/playlist_dialogs.dart';
+import '../../../downloads/domain/downloads.dart';
+import '../../../downloads/presentation/bloc/downloads_cubit.dart';
+import '../../../downloads/presentation/widgets/download_widgets.dart';
 import '../bloc/liked_cubit.dart';
 
 class LikeButton extends StatelessWidget {
@@ -73,6 +76,11 @@ class SongTile extends StatelessWidget {
                   case 'queue':
                     player.addToQueue(song);
                     showToast(context, 'Added to queue');
+                  case 'download':
+                    startDownload(context, DownloadTarget.song(song.id), known: [song]);
+                  case 'undownload':
+                    context.read<DownloadsCubit>().remove(song.id);
+                    showToast(context, 'Removed download');
                   case 'playlist':
                     showAddToPlaylist(context, songId: song.id, songTitle: song.title);
                   case 'artist':
@@ -85,6 +93,10 @@ class SongTile extends StatelessWidget {
                 const PopupMenuItem(value: 'next', child: Text('Play next')),
                 const PopupMenuItem(value: 'queue', child: Text('Add to queue')),
                 const PopupMenuItem(value: 'playlist', child: Text('Add to playlist')),
+                if (context.read<DownloadsCubit>().supported)
+                  context.read<DownloadsCubit>().has(song.id)
+                      ? const PopupMenuItem(value: 'undownload', child: Text('Remove download'))
+                      : const PopupMenuItem(value: 'download', child: Text('Download')),
                 if (song.artist != null) const PopupMenuItem(value: 'artist', child: Text('Go to artist')),
                 if (song.albumId != null) const PopupMenuItem(value: 'album', child: Text('Go to album')),
               ],

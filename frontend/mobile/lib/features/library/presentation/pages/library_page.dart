@@ -9,13 +9,14 @@ import '../../../music/domain/repositories.dart';
 import '../../../music/presentation/bloc/liked_cubit.dart';
 import '../../../music/presentation/widgets/song_tile.dart';
 import '../../../player/presentation/bloc/player_cubit.dart';
+import '../../../downloads/presentation/pages/downloads_view.dart';
 import '../../../playlist/presentation/pages/playlists_view.dart';
 
 class LibraryPage extends StatelessWidget {
   const LibraryPage({super.key});
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 2,
+    length: 3,
     child: Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -25,11 +26,12 @@ class LibraryPage extends StatelessWidget {
         bottom: const TabBar(
           tabs: [
             Tab(text: 'Playlists'),
-            Tab(text: 'Liked songs'),
+            Tab(text: 'Liked'),
+            Tab(text: 'Downloads'),
           ],
         ),
       ),
-      body: const TabBarView(children: [PlaylistsView(), LikedSongsView()]),
+      body: const TabBarView(children: [PlaylistsView(), LikedSongsView(), DownloadsView()]),
     ),
   );
 }

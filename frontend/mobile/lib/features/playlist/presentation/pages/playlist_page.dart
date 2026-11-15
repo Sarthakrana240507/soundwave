@@ -7,6 +7,8 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/utils/format.dart';
 import '../../../music/presentation/widgets/song_tile.dart';
 import '../../../player/presentation/bloc/player_cubit.dart';
+import '../../../downloads/domain/downloads.dart';
+import '../../../downloads/presentation/widgets/download_widgets.dart';
 import '../../domain/playlist.dart';
 import '../bloc/playlist_cubits.dart';
 import '../widgets/playlist_dialogs.dart';
@@ -295,6 +297,8 @@ class _PlaylistView extends StatelessWidget {
                         icon: const Icon(Icons.play_arrow_rounded),
                         label: const Text('Play'),
                       ),
+                      const SizedBox(width: 8),
+                      DownloadAllButton(target: DownloadTarget.playlist(b.id), songs: d.tracks),
                     ],
                   ),
                 ),

@@ -1,7 +1,11 @@
 import '../../features/playlist/data/playlist_repository_impl.dart';
 import '../../features/playlist/domain/playlist.dart';
 import 'package:flutter/foundation.dart';
+import 'dart:io';
+
 import 'package:get_it/get_it.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../config/env.dart';
@@ -9,6 +13,10 @@ import '../../features/authentication/data/auth_repository_impl.dart';
 import '../../features/authentication/data/identity_services.dart';
 import '../../features/authentication/domain/auth.dart';
 import '../../features/authentication/presentation/bloc/auth_bloc.dart';
+import '../../features/downloads/data/dio_transport.dart';
+import '../../features/downloads/data/download_manager.dart';
+import '../../features/downloads/data/download_remote_impl.dart';
+import '../../features/downloads/data/file_store.dart';
 import '../../features/music/data/repositories_impl.dart';
 import '../../features/music/domain/repositories.dart';
 import '../../features/player/data/audio_handler.dart';
@@ -37,6 +45,23 @@ Future<void> configureDependencies({required SoundWaveAudioHandler? audioHandler
     ..registerSingleton<HistoryRepository>(HistoryRepositoryImpl(getIt()))
     ..registerSingleton<PlaylistRepository>(PlaylistRepositoryImpl(getIt()))
     ..registerSingleton<QueuePersistence>(QueuePersistence(prefs));
+
+  // Offline copies need a private directory; browsers have none, so the feature is simply absent on web.
+  if (!kIsWeb) {
+    final docs = await getApplicationDocumentsDirectory();
+    var deviceId = prefs.getString('deviceId');
+    if (deviceId == null) {
+      deviceId = const Uuid().v4(); // identifies this install to the server for per-device download quotas
+      await prefs.setString('deviceId', deviceId);
+    }
+    getIt.registerSingleton<DownloadManager>(DownloadManager(
+      remote: DownloadRemoteImpl(getIt()),
+      store: FileDownloadStore(Directory('${docs.path}/downloads')),
+      transport: DioDownloadTransport(),
+      songLookup: (id) => getIt<CatalogRepository>().song(id),
+      deviceId: deviceId,
+    ));
+  }
 
   if (audioHandler != null) getIt.registerSingleton<PlaybackController>(audioHandler);
 

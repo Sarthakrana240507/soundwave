@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
+import 'package:soundwave_mobile/features/downloads/presentation/bloc/downloads_cubit.dart';
 import 'package:soundwave_mobile/features/music/presentation/bloc/liked_cubit.dart';
 import 'package:soundwave_mobile/features/player/presentation/bloc/player_cubit.dart';
 import 'package:soundwave_mobile/features/playlist/domain/playlist.dart';
@@ -23,6 +24,7 @@ Future<void> pump(WidgetTester t, Widget page, FakeServer server) async {
     providers: [
       BlocProvider(create: (_) => PlayerCubit(FakePlayback())),
       BlocProvider(create: (_) => LikedCubit(library)),
+      BlocProvider(create: (_) => DownloadsCubit(null)),
       BlocProvider(create: (_) => PlaylistsCubit(server)..load()),
     ],
     child: MaterialApp.router(

@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'config/router.dart';
 import 'core/di/injection.dart';
 import 'features/authentication/presentation/bloc/auth_bloc.dart';
+import 'features/downloads/data/download_manager.dart';
+import 'features/downloads/presentation/bloc/downloads_cubit.dart';
 import 'features/home/presentation/bloc/home_cubit.dart';
 import 'features/music/domain/repositories.dart';
 import 'features/music/presentation/bloc/liked_cubit.dart';
@@ -26,26 +28,38 @@ class _SoundWaveAppState extends State<SoundWaveApp> {
   late final GoRouter _router = buildRouter(_auth);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
+  /// Offline copies belong to one account. Bind them to whoever is signed in, then renew licenses if we're online.
+  void _bindDownloads(String? userId) {
+    if (!getIt.isRegistered<DownloadManager>()) return;
+    final m = getIt<DownloadManager>();
+    m.bindUser(userId).then((_) {
+      if (userId != null) m.sync().then((_) {}, onError: (_) {}); // offline is fine: copies keep playing until their license lapses
+    });
+  }
+
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
         providers: [
           BlocProvider.value(value: _auth),
           BlocProvider(create: (_) => PlayerCubit(getIt<PlaybackController>())),
           BlocProvider(create: (_) => LikedCubit(getIt<LibraryRepository>())),
+          BlocProvider(create: (_) => DownloadsCubit(getIt.isRegistered<DownloadManager>() ? getIt<DownloadManager>() : null)),
           BlocProvider(create: (_) => PlaylistsCubit(getIt<PlaylistRepository>())),
           BlocProvider(create: (_) => HomeCubit(getIt(), getIt())),
           BlocProvider(create: (_) => SearchCubit(getIt<SearchRepository>())),
         ],
         // Per-user data is (re)loaded when a user signs in, and dropped when they sign out.
         child: BlocListener<AuthBloc, AuthState>(
-          listenWhen: (a, b) => a.status != b.status,
+          listenWhen: (a, b) => a.status != b.status || a.user?.id != b.user?.id,
           listener: (context, s) {
             if (s.status == AuthStatus.authenticated) {
               context.read<LikedCubit>().load();
               context.read<PlaylistsCubit>().load();
               context.read<HomeCubit>().load();
+              _bindDownloads(s.user?.id);
             } else if (s.status == AuthStatus.unauthenticated) {
               context.read<LikedCubit>().clear();
+              _bindDownloads(null);
             }
           },
           child: Builder(

@@ -61,6 +61,14 @@ abstract class LocalMediaResolver {
   Future<String?> localPath(String songId);
 }
 
+/// The audio handler is built before dependency injection finishes; this resolves the real source on first use.
+class LazyMediaResolver implements LocalMediaResolver {
+  LazyMediaResolver(this._source);
+  final LocalMediaResolver? Function() _source;
+  @override
+  Future<String?> localPath(String songId) async => _source()?.localPath(songId);
+}
+
 class NoLocalMedia implements LocalMediaResolver {
   const NoLocalMedia();
   @override
