@@ -10,13 +10,23 @@ import { logger } from '../utils/logger.js';
 import { ok } from '../utils/response.js';
 import type { idParams } from '../validators/catalog.validators.js';
 
+/**
+ * Listeners can stream approved songs. Moderators (admins) and a song's own artist may also stream it while it is still
+ * pending review, so reviewers can hear what they approve. Role and ownership come from the database, not the token.
+ * Removed songs have no file and are never streamable.
+ */
 async function loadStreamable(songId: string, userId: string) {
   const [song, user] = await Promise.all([
-    Song.findOne({ _id: songId, status: 'approved' }).select('+audio.key +audio.sizeBytes premiumOnly audio.mimeType'),
-    User.findById(userId).select('plan status').lean(),
+    Song.findOne({ _id: songId, status: { $ne: 'removed' } }).select('+audio.key +audio.sizeBytes premiumOnly audio.mimeType status artistId'),
+    User.findById(userId).select('plan status role artistId').lean(),
   ]);
-  if (!song) throw notFound('Song');
   if (!user || user.status !== 'active') throw unauthorized('Account is not available');
+  if (!song) throw notFound('Song');
+  if (song.status !== 'approved') {
+    const staff = user.role === 'admin' || (user.role === 'artist' && !!user.artistId && String(user.artistId) === String(song.artistId));
+    if (!staff) throw notFound('Song'); // don't reveal that an unreleased song exists
+    return song; // staff previews bypass plan gating: it's their own/moderated content
+  }
   assertCanStream(user.plan, song);
   return song;
 }

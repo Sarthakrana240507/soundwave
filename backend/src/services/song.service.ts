@@ -68,7 +68,7 @@ export const songService = {
         coverUrl: input.coverUrl,
         lyrics: input.lyrics,
         explicit: input.explicit ?? false,
-        premiumOnly: input.premiumOnly ?? false,
+        premiumOnly: actor.role === 'admin' ? (input.premiumOnly ?? false) : false, // premium gating is an admin decision, on create as on update
         license: input.license,
         status: actor.role === 'admin' ? 'approved' : 'pending', // artist uploads need moderation
       });

@@ -6,7 +6,7 @@ Music streaming & discovery platform (monorepo). **Status: in active development
 backend/            Node.js + Express + TypeScript modular monolith (MongoDB, Redis, Socket.IO)
 frontend/mobile/    Flutter app (Clean Architecture + BLoC)          — not started
 frontend/web/       React + TS + Vite listener web app
-frontend/admin/     React + TS admin / artist dashboard              — not started
+frontend/admin/     React + TS admin / artist studio
 database/ docs/ docker/ postman/ .github/   supporting assets
 legacy/             Archived JS prototype (reference only; see git history `f86bb0c`)
 ```
@@ -24,7 +24,8 @@ legacy/             Archived JS prototype (reference only; see git history `f86b
 | Social, notifications, downloads, subscriptions, admin, realtime rooms | Done and tested: follow graph + activity feed, durable job queue (email/push), FCM + SMTP providers (skip cleanly when unconfigured), entitlement-checked downloads, signed payment webhooks, admin console APIs, Socket.IO rooms with Redis adapter |
 | API docs | `docs/api/openapi.json` + Postman collection are generated from the live routes/validators (`npm run docs:gen`); Swagger UI at `/api/docs` outside production |
 | Web app (`frontend/web`) | Built and verified: 34 unit/component tests + 12 Playwright E2E tests against the real backend (in-memory DB, fake identity provider). Firebase sign-in itself is NOT verified (needs your Firebase project). No admin UI yet |
-| Admin dashboard, Flutter app | Not started |
+| Studio (`frontend/admin`) | Built and verified: admin dashboard with validated-palette charts, song moderation, upload, artists/albums/genres, users, reports, subscriptions, audit log, plus an artist workspace. 16 unit tests + 9 Playwright E2E tests (incl. artist→admin→listener publishing). Not yet: Firebase sign-in against a real project |
+| Flutter app | Not started |
 
 ## Backend quickstart
 

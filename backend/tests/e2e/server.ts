@@ -25,7 +25,7 @@ const { attachSocket } = await import('../../src/socket/index.js');
 const { setIdentityProvider } = await import('../../src/services/identity.service.js');
 const { setMailer } = await import('../../src/services/mailer.service.js');
 const { seedCatalog } = await import('../../src/scripts/seedData.js');
-const { User } = await import('../../src/models/index.js');
+const { User, Artist } = await import('../../src/models/index.js');
 const { drain, startWorker } = await import('../../src/jobs/queue.js');
 await import('../../src/services/notification.service.js');
 const { FakeIdentity, OutboxMailer } = await import('../helpers/fakes.js');
@@ -49,6 +49,18 @@ root.post('/__e2e/signin', (req, res) => {
 root.post('/__e2e/google', (req, res) => res.json({ idToken: idp.googleSignIn(req.body.email, req.body.name) }));
 root.post('/__e2e/verify', (req, res) => { idp.markVerified(req.body.email); res.json({ ok: true }); });
 root.post('/__e2e/plan', async (req, res) => { await User.updateOne({ email: req.body.email }, { plan: req.body.plan }); res.json({ ok: true }); });
+root.post('/__e2e/promote', async (req, res) => {
+  // role: 'admin' | 'artist'. Artists get a fresh artist profile linked to the account.
+  const { email, role, artistName } = req.body as { email: string; role: 'admin' | 'artist'; artistName?: string };
+  const patch: Record<string, unknown> = { role };
+  if (role === 'artist') {
+    const name = artistName ?? `Artist ${Date.now()}`;
+    const a = await Artist.create({ name, slug: `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`, ownerUserId: (await User.findOne({ email }))?._id });
+    patch.artistId = a._id;
+  }
+  await User.updateOne({ email }, patch);
+  res.json({ ok: true });
+});
 root.post('/__e2e/drain', async (_req, res) => res.json({ ran: await drain() }));
 root.get('/__e2e/mail', (_req, res) => res.json(mail.sent));
 root.use(createApp());

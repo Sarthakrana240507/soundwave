@@ -143,6 +143,16 @@ describe('uploads & moderation', () => {
     expect((await Album.findById(cat.album._id))?.trackCount).toBe(1);
   });
 
+  it('artists cannot mark their own uploads premium-only (admin decision), but admins can', async () => {
+    const cat = await makeCatalog();
+    const artist = await makeUser('artist', { artistId: cat.artist._id });
+    const a = await upload(artist.auth, { ...base, premiumOnly: 'true' });
+    expect(a.body.data.premiumOnly).toBe(false);
+    const admin = await makeUser('admin');
+    const b = await upload(admin.auth, { ...base, artistId: String(cat.artist._id), premiumOnly: 'true' });
+    expect(b.body.data.premiumOnly).toBe(true);
+  });
+
   it('artist ignores a forged artistId and cannot edit another artist\'s song', async () => {
     const cat = await makeCatalog();
     const other = await Artist.create({ name: 'Other', slug: 'other' });
@@ -288,6 +298,27 @@ describe('secure streaming', () => {
     await User.updateOne({ _id: u.user._id }, { status: 'suspended' });
     const url = new URL(minted.body.data.url);
     expect((await request(app).get(url.pathname + url.search)).status).toBe(401);
+  });
+
+  it('lets admins and the owning artist (only) stream a song that is still pending review', async () => {
+    const cat = await makeCatalog();
+    const owner = await makeUser('artist', { artistId: cat.artist._id });
+    const admin = await makeUser('admin');
+    const rival = await makeUser('artist', { artistId: (await Artist.create({ name: 'Rival', slug: 'rival' }))._id });
+    const listener = await makeUser();
+    const up = await upload(owner.auth, { ...base, albumId: String(cat.album._id) });
+    expect(up.body.data.status).toBe('pending');
+    const id = up.body.data.id as string;
+    const stream = (u: { auth: Record<string, string> }) => request(app).get(`/api/v1/songs/${id}/stream`).set(u.auth).set('Range', 'bytes=0-9');
+    expect((await stream(admin)).status).toBe(206);
+    expect((await stream(owner)).status).toBe(206);
+    expect((await stream(rival)).status).toBe(404); // another artist can't hear it
+    expect((await stream(listener)).status).toBe(404); // and neither can the public
+    expect((await request(app).get(`/api/v1/songs/${id}/stream-url`).set(listener.auth)).status).toBe(404);
+    expect((await request(app).get(`/api/v1/songs/${id}/stream-url`).set(admin.auth)).status).toBe(200);
+
+    await request(app).delete(`/api/v1/admin/songs/${id}`).set(admin.auth).expect(200); // removed: no file, no one can stream
+    expect((await stream(admin)).status).toBe(404);
   });
 
   it('stored file matches what was uploaded', async () => {
