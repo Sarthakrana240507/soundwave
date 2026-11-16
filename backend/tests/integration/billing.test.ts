@@ -14,7 +14,7 @@ const app = createApp();
 const mutableEnv = env as unknown as Record<string, string | undefined>;
 const KEYS = ['STRIPE_SECRET_KEY', 'STRIPE_PRICE_PREMIUM', 'STRIPE_PRICE_FAMILY', 'STRIPE_PRICE_STUDENT', 'CHECKOUT_SUCCESS_URL', 'CHECKOUT_CANCEL_URL', 'BILLING_RETURN_URL'] as const;
 const saved: Record<string, string | undefined> = {};
-const SECRET_KEY = 'sk_test_THIS_MUST_NEVER_LEAK_0123456789';
+const SECRET_KEY = 'FAKE-provider-key-must-never-leak-0123456789';
 
 function configure(extra: Record<string, string | undefined> = {}) {
   Object.assign(mutableEnv, {
@@ -93,7 +93,7 @@ describe('POST /subscriptions/checkout', () => {
     reply = { status: 401, body: { error: { message: `Invalid API Key provided: ${SECRET_KEY}` } } };
     const res = await checkout(u.auth);
     expect(res.status).toBe(502);
-    expect(JSON.stringify(res.body)).not.toContain('sk_test');
+    expect(JSON.stringify(res.body)).not.toContain('must-never-leak');
     expect(JSON.stringify(res.body)).not.toContain('Invalid API Key');
     expect(res.body.error.code).toBe('PAYMENT_PROVIDER_ERROR');
   });

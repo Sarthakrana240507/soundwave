@@ -7,6 +7,9 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   API_BASE_URL: z.string().url().default('http://localhost:4000'),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  // Reverse proxies in front of the API (nginx = 1; nginx behind a TLS load balancer = 2). Wrong values make every client look like
+  // the proxy's IP (breaking per-IP rate limits) or let clients forge X-Forwarded-For.
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
   MONGODB_URI: z.string().min(1),
   REDIS_URL: z.string().optional(),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),
@@ -43,8 +46,14 @@ const schema = z.object({
 
 export type Env = z.infer<typeof schema>;
 
+/**
+ * A blank value means "not set". `.env.example` and docker-compose both leave optional settings empty (`KEY=`), and without this a
+ * blank `PAYMENT_WEBHOOK_SECRET=` or `CHECKOUT_SUCCESS_URL=` would fail validation and stop the server from starting.
+ */
+const withoutBlanks = (source: NodeJS.ProcessEnv): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(source).filter(([, v]) => v !== undefined && v.trim() !== ''));
+
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const parsed = schema.safeParse(source);
+  const parsed = schema.safeParse(withoutBlanks(source));
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment configuration:\n${issues}`);
@@ -52,6 +61,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const env = parsed.data;
   if (env.NODE_ENV === 'production' && env.CORS_ORIGINS.includes('*')) {
     throw new Error('CORS_ORIGINS must not contain a wildcard in production');
+  }
+  // The placeholder secrets in .env.example are public. They are long enough to pass validation, so refuse them outright in production.
+  if (env.NODE_ENV === 'production') {
+    const placeholders = (['JWT_ACCESS_SECRET', 'STREAM_URL_SECRET'] as const).filter((k) => /change-?me/i.test(env[k]));
+    if (placeholders.length) throw new Error(`Refusing to start in production with placeholder secrets: ${placeholders.join(', ')}. Generate real ones (openssl rand -base64 48).`);
   }
   return env;
 }

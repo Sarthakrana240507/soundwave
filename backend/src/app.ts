@@ -18,7 +18,7 @@ import { logger } from './utils/logger.js';
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  app.set('trust proxy', env.TRUST_PROXY);
 
   app.use(requestId);
   app.use(pinoHttp({ logger, genReqId: (req) => (req as express.Request).id, autoLogging: { ignore: (r) => r.url?.startsWith('/api/v1/health') ?? false } }));
