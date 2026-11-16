@@ -10,6 +10,8 @@ const schema = z.object({
   // Reverse proxies in front of the API (nginx = 1; nginx behind a TLS load balancer = 2). Wrong values make every client look like
   // the proxy's IP (breaking per-IP rate limits) or let clients forge X-Forwarded-For.
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
+  // Per-IP request budget for /api/v1 per minute, per API instance. The default suits a public deployment; load tests raise it.
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(300),
   MONGODB_URI: z.string().min(1),
   REDIS_URL: z.string().optional(),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET must be at least 32 characters'),

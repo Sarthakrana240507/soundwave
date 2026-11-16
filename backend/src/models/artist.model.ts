@@ -16,6 +16,6 @@ const artistSchema = new Schema(
   { timestamps: true },
 );
 artistSchema.index({ name: 'text' });
-artistSchema.index({ followerCount: -1 });
+artistSchema.index({ status: 1, followerCount: -1, _id: -1 });
 
 export const Artist = model('Artist', artistSchema);

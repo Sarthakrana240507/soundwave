@@ -16,6 +16,7 @@ const albumSchema = new Schema(
   { timestamps: true },
 );
 albumSchema.index({ title: 'text' });
-albumSchema.index({ status: 1, releaseDate: -1 });
+albumSchema.index({ status: 1, releaseDate: -1, _id: -1 });
+albumSchema.index({ artistId: 1, status: 1, releaseDate: -1, _id: -1 });
 
 export const Album = model('Album', albumSchema);

@@ -6,13 +6,14 @@ What is tested, how to run it, and what is deliberately **not** covered.
 
 | Suite | Command | What it needs | Count at last run |
 |---|---|---|---|
-| Backend (unit + integration) | `cd backend && npm test` | nothing: uses an in-memory MongoDB | 238 |
+| Backend (unit + integration) | `cd backend && npm test` | nothing: uses an in-memory MongoDB | 244 |
 | Web unit/component | `cd frontend/web && npm test` | nothing | 40 |
 | Admin unit/component | `cd frontend/admin && npm test` | nothing | 16 |
 | Web browser E2E | `cd frontend/web && npm run e2e` | Chromium (`npx playwright install chromium`) | 12 |
 | Admin browser E2E | `cd frontend/admin && npm run e2e` | Chromium | 9 |
 | Flutter unit/BLoC/widget | `cd frontend/mobile && flutter test` | Flutter SDK | 301 (+2 skipped) |
 | Flutter live contract | see below | a running test backend | 2 |
+| Performance / load | `cd backend && npm run perf` | nothing (in-memory MongoDB) | see [performance.md](performance.md) |
 | Static checks | `npm run lint && npm run typecheck` (backend) · `npm run lint` (web, admin) · `flutter analyze` | | all clean |
 
 CI (`.github/workflows/ci.yml`) runs all of the above except the Flutter live test and the failing Flutter-web browser suite, plus an Android debug build and the Docker image/compose checks.
@@ -20,6 +21,7 @@ CI (`.github/workflows/ci.yml`) runs all of the above except the Flutter live te
 ## How the tests are built
 
 * **Backend integration tests** drive the real Express app with Supertest against an in-memory MongoDB, with a fake identity provider and mailer. They check behaviour (status codes, state changes, what is *not* leaked), not implementation. Notable: authorisation matrices (who may stream a pending song, who may edit a playlist), idempotency and replay for webhooks, concurrent playlist edits, the recommendation engine's ranking and cold start, and the payment provider via an injected fake transport (no network).
+* **Query plans are tested too:** `indexes.test.ts` asks MongoDB to explain each paged list and fails if it needs an in-memory sort. (The first load test found those lists 12× slower than they should be; this keeps them fixed.)
 * **Config is tested too:** the shipped `.env.example` must load through the real validator, and production refuses the example's placeholder secrets. (A blank `KEY=` once made the example unusable; this test prevents a repeat.)
 * **Web/admin browser E2E** run real Chromium against the **real backend** (`backend/tests/e2e/server.ts`: in-memory DB, fake identity provider, test-only helper routes such as `/__e2e/verify`). They cover sign-up → verify → sign-in, playback, playlists, rooms with two browsers, moderation and the artist→admin→listener publishing flow. The test-only helpers are compiled out of production bundles (verified).
 * **Flutter** keeps logic pure and tests it exactly: queue model, room sync planner and clock-offset estimate, download manager (resume, expired links, licensing, account isolation), optimistic playlist edits, notification routing. Widget tests cover the screens. The transport and file store are tested against a real temp directory and a server that honours HTTP Range.
@@ -35,5 +37,5 @@ cd frontend/mobile && SW_LIVE_API=http://localhost:4010 flutter test test/live  
 * **The Playwright suite for the Flutter *web* build (`frontend/mobile/e2e`) is not passing.** Text entry into Flutter's canvas-rendered fields is flaky in the browser driver. The app itself rendered and signed in correctly in manual runs; the suite is excluded from CI and documented in `frontend/mobile/e2e/README.md`.
 * **No test runs the Flutter app on a device or emulator**, and iOS is not built at all. Native audio, background playback, notifications and the file system are exercised only through fakes and the Android build compiling.
 * **Real third parties are untested**: Firebase, Stripe, SMTP, FCM. Their adapters are tested against fakes of the *contract*; a mistake in the contract itself would not be caught.
-* **No load, soak, or performance tests**, and no formal security testing (no dependency audit gate, no penetration test). Search and recommendation quality is tested for correctness on small fixtures, not for relevance on real listening data.
+* **Load testing is limited** to the single-machine harness in [performance.md](performance.md): one API process, in-memory MongoDB, no network. There is no soak test, no real-time (WebSocket) load test, and no capacity planning. Security work is a developer review ([docs/security](../security/README.md)), **not** a penetration test, and `npm audit` is not yet a CI gate. Search and recommendation quality is tested for correctness on small fixtures, not for relevance on real listening data.
 * **Accessibility** is checked structurally (labelled controls, tooltips and semantics on the Flutter widgets; an unlabelled-button gate in the Flutter-web suite) but not with a screen reader or automated WCAG tooling.

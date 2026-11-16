@@ -39,7 +39,7 @@ export function createApp() {
     '/api/v1',
     rateLimit({
       windowMs: 60_000,
-      limit: env.NODE_ENV === 'test' ? 10_000 : 300,
+      limit: env.NODE_ENV === 'test' ? 10_000 : env.RATE_LIMIT_PER_MINUTE,
       standardHeaders: 'draft-7',
       legacyHeaders: false,
       message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many requests' } },

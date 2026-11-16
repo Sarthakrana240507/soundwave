@@ -42,6 +42,8 @@ const playlistSchema = new Schema(
 );
 playlistSchema.index({ name: 'text' });
 playlistSchema.index({ visibility: 1, followerCount: -1 });
-playlistSchema.index({ 'collaborators.userId': 1 });
+// A user's playlists = owned OR collaborated; each $or branch is served in `updatedAt desc, _id desc` order from its own index.
+playlistSchema.index({ ownerId: 1, updatedAt: -1, _id: -1 });
+playlistSchema.index({ 'collaborators.userId': 1, updatedAt: -1, _id: -1 });
 
 export const Playlist = model('Playlist', playlistSchema);

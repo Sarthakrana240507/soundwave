@@ -18,7 +18,8 @@
     "test:watch": "vitest",
     "seed": "tsx src/scripts/seed.ts",
     "docs:gen": "tsx src/scripts/gen-docs.ts",
-    "make-admin": "tsx src/scripts/make-admin.ts"
+    "make-admin": "tsx src/scripts/make-admin.ts",
+    "perf": "tsx tests/perf/perf.ts"
   },
   "dependencies": {
     "@socket.io/redis-adapter": "^8.3.0",

@@ -30,9 +30,14 @@ const songSchema = new Schema(
   { timestamps: true },
 );
 songSchema.index({ title: 'text' });
-songSchema.index({ status: 1, playCount: -1 });
-songSchema.index({ status: 1, releasedAt: -1 });
-songSchema.index({ genreIds: 1, status: 1, playCount: -1 });
+// Paged lists sort by `<field> desc, _id desc`. Each index ends in `_id` so MongoDB can return rows in that order straight from the
+// index; without it, every request fetched ALL matching songs and sorted them in memory (see tests/integration/indexes.test.ts).
+songSchema.index({ status: 1, playCount: -1, _id: -1 });
+songSchema.index({ status: 1, releasedAt: -1, _id: -1 });
+songSchema.index({ genreIds: 1, status: 1, playCount: -1, _id: -1 });
+songSchema.index({ genreIds: 1, status: 1, releasedAt: -1, _id: -1 });
+songSchema.index({ artistId: 1, status: 1, playCount: -1, _id: -1 });
+songSchema.index({ artistId: 1, status: 1, releasedAt: -1, _id: -1 });
 songSchema.index({ albumId: 1, trackNumber: 1 });
 
 export const Song = model('Song', songSchema);

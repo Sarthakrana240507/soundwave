@@ -16,3 +16,6 @@ coverage/
 *.log
 .DS_Store
 uploads/
+
+# perf harness scratch data
+.perf-storage/
