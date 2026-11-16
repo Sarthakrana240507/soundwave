@@ -1,4 +1,6 @@
 import '../../features/playlist/data/playlist_repository_impl.dart';
+import '../../features/billing/data/billing_repository_impl.dart';
+import '../../features/billing/domain/billing.dart';
 import '../../features/notifications/data/firebase_push_service.dart';
 import '../../features/notifications/data/notification_repository_impl.dart';
 import '../../features/notifications/domain/notifications.dart';
@@ -54,6 +56,8 @@ Future<void> configureDependencies({required SoundWaveAudioHandler? audioHandler
     ..registerSingleton<HistoryRepository>(HistoryRepositoryImpl(getIt()))
     ..registerSingleton<PlaylistRepository>(PlaylistRepositoryImpl(getIt()))
     ..registerSingleton<RoomGateway>(RoomGatewayImpl(getIt(), getIt()))
+    ..registerSingleton<BillingRepository>(BillingRepositoryImpl(getIt()))
+    ..registerSingleton<UrlOpener>(const SystemUrlOpener())
     ..registerSingleton<SocialRepository>(SocialRepositoryImpl(getIt()))
     ..registerSingleton<NotificationRepository>(NotificationRepositoryImpl(getIt()))
     ..registerSingleton<AccountRepository>(AccountRepositoryImpl(getIt()))

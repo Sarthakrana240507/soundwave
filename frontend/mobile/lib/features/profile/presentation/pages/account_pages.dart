@@ -3,83 +3,133 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../common/widgets/states.dart';
 import '../../../../core/di/injection.dart';
-import '../../../../core/error/app_exception.dart';
-import '../../../../core/network/api_client.dart';
+import '../../../authentication/domain/auth.dart';
 import '../../../authentication/presentation/bloc/auth_bloc.dart';
+import '../../../billing/domain/billing.dart';
+import '../../../billing/presentation/bloc/premium_cubit.dart';
 
-class PremiumPage extends StatefulWidget {
+class PremiumPage extends StatelessWidget {
   const PremiumPage({super.key});
   @override
-  State<PremiumPage> createState() => _PremiumPageState();
+  Widget build(BuildContext context) {
+    final auth = context.read<AuthBloc>();
+    return BlocProvider(
+      create: (_) => PremiumCubit(
+        getIt<BillingRepository>(),
+        getIt<UrlOpener>(),
+        // The plan changed on the server (payment confirmed, or subscription ended): re-read the account so the whole app agrees.
+        onPlanChanged: (_) async {
+          try {
+            auth.add(AuthUserUpdated(await getIt<AuthRepository>().me()));
+          } catch (_) {/* the next app start re-reads the account anyway */}
+        },
+      )..load(),
+      child: const PremiumView(),
+    );
+  }
 }
 
-class _PremiumPageState extends State<PremiumPage> {
-  late Future<List<Map<String, dynamic>>> _plans = _fetch();
+class PremiumView extends StatefulWidget {
+  const PremiumView({super.key});
+  @override
+  State<PremiumView> createState() => _PremiumViewState();
+}
 
-  Future<List<Map<String, dynamic>>> _fetch() async =>
-      ((await getIt<ApiClient>().get<List<dynamic>>('/subscriptions/plans')).data).cast<Map<String, dynamic>>();
+class _PremiumViewState extends State<PremiumView> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
-  List<String> _perks(Map<String, dynamic> e) => [
-        '${e['maxAudioQuality'] == 'high' ? 'High' : 'Standard'} audio quality',
-        e['skipsPerHour'] == null ? 'Unlimited skips' : '${e['skipsPerHour']} skips per hour',
-        e['showAds'] == true ? 'Includes ads' : 'Ad-free',
-        e['offlineDownloads'] == true ? 'Offline downloads' : 'No offline downloads',
-        e['exclusiveContent'] == true ? 'Premium-only tracks' : 'Standard catalogue',
-        e['listeningRoomsHost'] == true ? 'Host listening rooms' : 'Join listening rooms',
-      ];
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Coming back from the browser after paying: the webhook has usually landed by now, so look again.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) context.read<PremiumCubit>().refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final current = context.select((AuthBloc b) => b.state.user?.plan);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Scaffold(
       appBar: AppBar(title: const Text('Premium', style: TextStyle(fontWeight: FontWeight.w900))),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _plans,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return const ListSkeleton(rows: 4);
-          if (snap.hasError) {
-            return ErrorView(error: AppException.from(snap.error!), onRetry: () => setState(() => _plans = _fetch()));
-          }
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            Text('Better sound, no ads, and the full SoundWave experience.', style: TextStyle(color: muted)),
-            const SizedBox(height: 12),
-            for (final p in snap.data!)
-              Card(
-                margin: const EdgeInsets.symmetric(vertical: 6),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  side: BorderSide(color: current == p['id'] ? Theme.of(context).colorScheme.primary : Colors.transparent, width: 2),
+      body: BlocConsumer<PremiumCubit, PremiumState>(
+        listenWhen: (a, b) => a.noticeId != b.noticeId && b.notice != null,
+        listener: (context, s) => showToast(context, s.notice!),
+        builder: (context, s) {
+          if (s.loading) return const ListSkeleton(rows: 4);
+          if (s.error != null && s.plans.isEmpty) return ErrorView(error: s.error!, onRetry: context.read<PremiumCubit>().load);
+          final me = s.me;
+          final cubit = context.read<PremiumCubit>();
+          return RefreshIndicator(
+            onRefresh: cubit.load,
+            child: ListView(padding: const EdgeInsets.all(16), children: [
+              Text('Better sound, no ads, and the full SoundWave experience.', style: TextStyle(color: muted)),
+              if (me != null && me.hasBilling && me.currentPeriodEnd != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('${me.status == 'past_due' ? 'Payment overdue · ' : ''}Renews or ends ${me.currentPeriodEnd!.toLocal().toString().split(' ').first}', style: TextStyle(color: muted, fontSize: 12)),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Text(p['label'] as String, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                      const Spacer(),
-                      Text(
-                        (p['priceMonthlyUsd'] as num) == 0 ? 'Free' : '\$${p['priceMonthlyUsd']}/mo',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-                      ),
-                    ]),
-                    const SizedBox(height: 8),
-                    for (final perk in _perks(p['entitlements'] as Map<String, dynamic>))
-                      Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text('✓  $perk', style: TextStyle(color: muted))),
-                    const SizedBox(height: 10),
-                    if (current == p['id'])
-                      const OutlinedButton(onPressed: null, child: Text('Current plan'))
-                    else if (p['id'] != 'free')
-                      const FilledButton(onPressed: null, child: Text('Coming soon')),
-                  ]),
-                ),
-              ),
-            const SizedBox(height: 8),
-            Text(
-              "Payments aren't enabled in this environment. Plans change only after our payment provider confirms a purchase.",
-              style: TextStyle(fontSize: 12, color: muted),
-            ),
-          ]);
+              const SizedBox(height: 12),
+              for (final p in s.plans) _PlanCard(plan: p, me: me, busy: s.busy),
+              const SizedBox(height: 8),
+              Text("You'll pay on our payment provider's secure page in your browser. Your plan changes only after they confirm the payment, usually within seconds.", style: TextStyle(fontSize: 12, color: muted)),
+            ]),
+          );
         },
+      ),
+    );
+  }
+}
+
+class _PlanCard extends StatelessWidget {
+  const _PlanCard({required this.plan, required this.me, required this.busy});
+  final PlanInfo plan;
+  final MySubscription? me;
+  final String? busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<PremiumCubit>();
+    final scheme = Theme.of(context).colorScheme;
+    final muted = scheme.onSurfaceVariant;
+    final current = me?.plan == plan.id;
+    final canBuy = me?.checkoutPlans.contains(plan.id) ?? false;
+    final subscribed = me?.hasBilling ?? false;
+    final working = busy != null;
+
+    Widget? action;
+    if (current) {
+      action = subscribed
+          ? OutlinedButton(onPressed: working ? null : cubit.manageBilling, child: Text(busy == 'portal' ? 'Opening…' : 'Manage billing'))
+          : const OutlinedButton(onPressed: null, child: Text('Current plan'));
+    } else if (!plan.isFree) {
+      action = canBuy
+          ? FilledButton(onPressed: working || subscribed ? null : () => cubit.subscribe(plan.id), child: Text(busy == plan.id ? 'Opening…' : 'Subscribe'))
+          : const FilledButton(onPressed: null, child: Text('Not available yet'));
+    }
+
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: current ? scheme.primary : Colors.transparent, width: 2)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Text(plan.label, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            const Spacer(),
+            Text(plan.priceMonthlyUsd == 0 ? 'Free' : '\$${plan.priceMonthlyUsd}/mo', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+          ]),
+          const SizedBox(height: 8),
+          for (final perk in plan.entitlements.perks) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text('✓  $perk', style: TextStyle(color: muted))),
+          if (action != null) ...[const SizedBox(height: 10), SizedBox(width: double.infinity, child: action)],
+        ]),
       ),
     );
   }

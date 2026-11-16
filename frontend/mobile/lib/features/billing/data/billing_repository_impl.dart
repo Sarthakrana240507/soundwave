@@ -1,0 +1,53 @@
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../core/network/api_client.dart';
+import '../domain/billing.dart';
+
+class BillingRepositoryImpl implements BillingRepository {
+  BillingRepositoryImpl(this._api);
+  final ApiClient _api;
+
+  @override
+  Future<List<PlanInfo>> plans() async => [
+        for (final p in (await _api.get<List<dynamic>>('/subscriptions/plans')).data)
+          PlanInfo(
+            id: (p as Map<String, dynamic>)['id'] as String,
+            label: p['label'] as String,
+            priceMonthlyUsd: p['priceMonthlyUsd'] as num,
+            entitlements: entitlementsFrom(p['entitlements'] as Map<String, dynamic>),
+          ),
+      ];
+
+  @override
+  Future<MySubscription> me() async {
+    final d = (await _api.get<Map<String, dynamic>>('/subscriptions/me')).data;
+    final sub = d['subscription'] as Map<String, dynamic>?;
+    return MySubscription(
+      plan: d['plan'] as String,
+      checkoutPlans: ((d['checkoutPlans'] as List?) ?? const []).cast<String>(),
+      status: sub?['status'] as String?,
+      currentPeriodEnd: DateTime.tryParse(sub?['currentPeriodEnd'] as String? ?? ''),
+    );
+  }
+
+  @override
+  Future<Uri> checkout(String plan) async => Uri.parse(((await _api.post<Map<String, dynamic>>('/subscriptions/checkout', body: {'plan': plan})).data)['url'] as String);
+
+  @override
+  Future<Uri> portal() async => Uri.parse(((await _api.post<Map<String, dynamic>>('/subscriptions/portal', body: const {})).data)['url'] as String);
+}
+
+PlanEntitlements entitlementsFrom(Map<String, dynamic> e) => PlanEntitlements(
+      offlineDownloads: e['offlineDownloads'] as bool? ?? false,
+      highQuality: e['maxAudioQuality'] == 'high',
+      skipsPerHour: (e['skipsPerHour'] as num?)?.toInt(),
+      showAds: e['showAds'] as bool? ?? true,
+      exclusiveContent: e['exclusiveContent'] as bool? ?? false,
+      hostRooms: e['listeningRoomsHost'] as bool? ?? false,
+    );
+
+class SystemUrlOpener implements UrlOpener {
+  const SystemUrlOpener();
+  @override
+  Future<bool> open(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
+}
