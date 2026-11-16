@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { RefreshToken, User } from '../../src/models/index.js';
+import { AuditLog, RefreshToken, User } from '../../src/models/index.js';
 import { setIdentityProvider } from '../../src/services/identity.service.js';
 import { setMailer } from '../../src/services/mailer.service.js';
 import { clearTestDb, startTestDb, stopTestDb } from '../helpers/db.js';
@@ -222,6 +222,34 @@ describe('password reset', () => {
     expect(() => idp.signIn('a@example.com', PW)).toThrow();
     expect(idp.signIn('a@example.com', newPw)).toBeTruthy();
     expect((await request(app).post('/api/v1/auth/reset-password').send({ oobCode: code, newPassword: newPw })).status).toBe(400);
+  });
+
+  it('a password reset ends every existing session, so a stolen refresh token stops working', async () => {
+    const token = await registerVerified();
+    const phone = (await login(token, { client: 'mobile', deviceId: 'phone-1111' })).body.data.refreshToken as string;
+    const tablet = (await login(token, { client: 'mobile', deviceId: 'tablet-222' })).body.data.refreshToken as string;
+
+    await request(app).post('/api/v1/auth/forgot-password').send({ email: 'a@example.com' });
+    const code = /oobCode=([\w-]+)/.exec(mail.sent.at(-1)!.text)![1]!;
+    await request(app).post('/api/v1/auth/reset-password').send({ oobCode: code, newPassword: 'AnotherStr0ng1' }).expect(200);
+
+    for (const t of [phone, tablet]) expect((await request(app).post('/api/v1/auth/refresh').send({ refreshToken: t })).status, 'old session must be dead').toBe(401);
+    expect(await AuditLog.countDocuments({ action: 'auth.password_reset' })).toBe(1);
+
+    // the owner can sign in again with the new password
+    const fresh = await login(idp.signIn('a@example.com', 'AnotherStr0ng1'), { client: 'mobile', deviceId: 'phone-4444' });
+    expect(fresh.status).toBe(200);
+  });
+
+  it('a reset for one account never touches another account\'s sessions', async () => {
+    const a = await registerVerified('a@example.com');
+    const b = await registerVerified('b@example.com');
+    const bRefresh = (await login(b, { client: 'mobile', deviceId: 'phone-bbbb' })).body.data.refreshToken as string;
+    await login(a, { client: 'mobile', deviceId: 'phone-aaaa' });
+    await request(app).post('/api/v1/auth/forgot-password').send({ email: 'a@example.com' });
+    const code = /oobCode=([\w-]+)/.exec(mail.sent.at(-1)!.text)![1]!;
+    await request(app).post('/api/v1/auth/reset-password').send({ oobCode: code, newPassword: 'AnotherStr0ng1' }).expect(200);
+    expect((await request(app).post('/api/v1/auth/refresh').send({ refreshToken: bRefresh })).status).toBe(200);
   });
 });
 

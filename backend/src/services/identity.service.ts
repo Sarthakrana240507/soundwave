@@ -21,7 +21,8 @@ export interface IdentityProvider {
   revokeUserSessions(uid: string): Promise<void>;
   generateVerificationLink(email: string): Promise<string>;
   generatePasswordResetLink(email: string): Promise<string | null>;
-  confirmPasswordReset(oobCode: string, newPassword: string): Promise<void>;
+  /** Resolves with the account's email so the caller can end that user's sessions. */
+  confirmPasswordReset(oobCode: string, newPassword: string): Promise<{ email: string | null }>;
 }
 
 class FirebaseIdentityProvider implements IdentityProvider {
@@ -106,6 +107,8 @@ class FirebaseIdentityProvider implements IdentityProvider {
       },
     );
     if (!res.ok) throw badRequest('Reset code is invalid or expired');
+    const body = (await res.json().catch(() => ({}))) as { email?: unknown };
+    return { email: typeof body.email === 'string' ? body.email.toLowerCase() : null };
   }
 }
 

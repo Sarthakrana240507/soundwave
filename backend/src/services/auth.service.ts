@@ -1,4 +1,4 @@
-import { Device } from '../models/index.js';
+import { AuditLog, Device } from '../models/index.js';
 import { userRepository } from '../repositories/user.repository.js';
 import { sessionRepository } from '../repositories/session.repository.js';
 import { signAccessToken } from '../middlewares/auth.js';
@@ -184,9 +184,14 @@ export const authService = {
   },
 
   async resetPassword(oobCode: string, newPassword: string) {
-    await identity().confirmPasswordReset(oobCode, newPassword);
-    // We can't map oobCode -> user without trusting the client, so existing sessions expire naturally
-    // (<=15m access) unless the user revokes them; a post-reset login can call revoke-all.
+    const { email } = await identity().confirmPasswordReset(oobCode, newPassword);
+    // A reset is what people do when an account may be compromised: end every session so a stolen refresh token stops working.
+    // The identity provider tells us whose password changed, so nothing here is trusted from the client.
+    const user = email ? await userRepository.findByEmail(email) : null;
+    if (user) {
+      await sessionRepository.revokeAllForUser(String(user._id));
+      await AuditLog.create({ actorId: user._id, action: 'auth.password_reset', targetType: 'user', targetId: user._id }).catch(() => undefined);
+    }
   },
 
   async updateProfile(userId: string, patch: Record<string, unknown>) {

@@ -1,0 +1,66 @@
+# Security review
+
+**This is a developer's review, not an independent audit or a penetration test.** It records what was examined, what was fixed, and what remains open. Treat "no finding here" as "not found by this method", never as "safe".
+
+## Scope and method
+
+Examined: authentication and sessions, authorisation on every resource type, input validation, file upload and storage, streaming access control, payments and webhooks, real-time (Socket.IO) events, configuration and secret handling, HTTP headers, logging, and dependencies (`npm audit`). Method: reading the code, writing tests that try to break the rules (the attacker's request must fail), and running the compiled production server.
+
+**Not examined:** a real penetration test, fuzzing, load/DoS resilience, your cloud/network configuration, the Firebase and Stripe console settings, mobile reverse-engineering, supply-chain review beyond `npm audit`, and anything that needs real credentials (Firebase, Stripe, SMTP, FCM were never exercised).
+
+## Controls in place (and the tests that prove them)
+
+| Area | Control | Evidence |
+|---|---|---|
+| Credentials | Passwords live only in Firebase. The API never sees one | `auth.test.ts` |
+| Sessions | 15-minute access JWT; opaque refresh token stored only as a SHA-256 hash; atomic rotation; **reuse of a rotated token revokes the whole family** | `auth.test.ts` |
+| Cookie auth (web) | Refresh token in an `HttpOnly`, `SameSite=Strict` cookie, plus a required `X-Requested-With` header (CSRF) | `auth.test.ts` |
+| Roles | Taken only from the signed token or the database, **never** from request input. Strict zod schemas reject unknown fields (`role`, `plan`, `status` cannot be set by a client) | `auth.test.ts`, `ops.test.ts` |
+| Authorisation | Per-resource checks everywhere: playlists (owner/editor/viewer; private ones are *invisible*, not "forbidden"), downloads and notifications (always filtered by the caller's id), sessions, rooms (host-only control) | `playlists.test.ts`, `downloads.test.ts`, `rooms.test.ts` |
+| Streaming | HMAC-signed, user-bound, 5-minute URLs; premium-only tracks checked against the stored plan; pending tracks only for admins and the owning artist (checked in the database) | `catalog.test.ts` |
+| Uploads | Size cap, **magic-byte** content check (not the client's MIME), storage keys resolved inside the storage root (path-traversal guard), moderation before publication | `catalogOps.test.ts` |
+| Injection | Strict typed validation on every input; a NoSQL-operator sanitiser (`$`/`.` keys) before routes; no string-built queries | `auth.test.ts`, `search.test.ts` |
+| Payments | Plans change **only** from an HMAC-verified webhook (replay window, idempotent by event id, out-of-order safe) or an admin grant. Checkout takes only a plan name; price and redirect URLs are server config; provider errors and the secret key never reach the client; only Stripe-hosted https URLs are forwarded | `ops.test.ts`, `billing.test.ts` |
+| Real-time | Socket auth by verified token + database status check; every event schema-validated; per-socket token-bucket rate limit; server stamps all playback time | `rooms.test.ts` |
+| Transport headers | Helmet (HSTS, nosniff, CSP for the API, no-referrer), no `X-Powered-By`; CORS is an allow-list (wildcard refused in production) | verified on the running production build |
+| Secrets | Nothing secret in the repo; `.env*` and service-account files are git-ignored; production **refuses** the public placeholder secrets; Authorization headers and cookies are redacted from logs | `env.test.ts` |
+| Auditing | Admin actions, role changes and password resets are written to an audit log | `ops.test.ts`, `auth.test.ts` |
+
+## Findings fixed during this review
+
+| # | Finding | Severity | Fix |
+|---|---|---|---|
+| 1 | **A password reset did not end existing sessions.** A stolen refresh token kept working for up to 30 days after the owner reset their password, which is exactly when an account is most likely compromised | High | Reset now revokes every session of the account (identified by the identity provider's response, not the client) and writes an audit entry. Test proves an old refresh token is dead afterwards, and that another user's sessions are untouched. The test was checked to fail without the fix |
+| 2 | **`.env.example`'s placeholder secrets were accepted in production.** They are public and long enough to pass validation, so copying the example into a deployment would have signed all sessions with a publicly known key | High | Production start-up now refuses secrets containing `change-me` |
+| 3 | **`cp .env.example .env` produced a server that would not start** (blank optional values were rejected). An availability bug that pushes people toward hand-edited, less-reviewed configs | Medium | Blank now means unset; a test loads the real example file through the validator |
+| 4 | `trust proxy` was hard-coded to 1: behind an extra load balancer, every user would share one IP for rate limiting, or a client could forge theirs | Medium | `TRUST_PROXY` setting, documented per topology |
+| 5 | Documentation claimed Redis gave "shared rate limits"; limits are per instance | Low (misleading) | Corrected in `.env.example` and the deployment guide |
+| 6 | `npm audit` flagged `firebase` → `@firebase/firestore` → `@grpc/grpc-js` (high, 4 findings) in web and admin | see below | Analysed, not "fixed"; see accepted risks |
+
+## Open findings and accepted risks
+
+Ordered by what I would do first.
+
+1. **Rate limits are per API instance and per IP.** With N replicas the effective limit is ~N×. There is no per-account login throttle beyond the IP limit (Firebase applies its own sign-in protections). *Recommendation:* a Redis-backed store when running more than one replica. I did not ship that code because it cannot be tested without a Redis server in this environment.
+2. **Room codes are capabilities.** A 6-character code from a 32-letter alphabet is about 30 bits; anyone with the code can join (by design). Joining is throttled by the global limiter and the per-socket limiter only. *Recommendation:* per-user join-attempt limiting and/or longer codes for sensitive rooms.
+3. **No `Content-Security-Policy` on the web/admin containers.** It depends on each deployment's API and Firebase origins, so it is documented rather than baked in. Until one is set, an XSS bug would have more reach. The apps use React (escaping by default) and no `dangerouslySetInnerHTML` was found, but no automated XSS testing was done.
+4. **Dependency advisories.** `@grpc/grpc-js` (via `firebase`) is flagged high, but the apps import only `firebase/app` and `firebase/auth`; the gRPC package is **not present in the shipped bundles** (checked), and npm's suggested "fix" is a downgrade to Firebase v9. The remaining findings (`minimatch`, moderate) come from lint tooling and are dev-only. The backend's production dependencies have **no** known advisories. Re-run `npm audit` before each release; there is no automated gate yet.
+5. **Local-disk media.** Uploaded audio sits on the API host. Back it up, and note a compromised API host exposes it. Object storage with scoped credentials is better; not implemented.
+6. **Single signing secret, no rotation overlap.** Rotating `JWT_ACCESS_SECRET` signs everyone out at once (acceptable at this scale; a key-id scheme would allow graceful rotation).
+7. **Forgot-password timing.** The response is identical for existing and unknown emails, but the work done differs slightly, so a patient attacker could measure a difference. Low risk behind the rate limit.
+8. **Account suspension is not instantaneous for an already-connected socket or an unexpired 15-minute access token.** New requests after the token expires, and every socket (re)connect, re-check the database.
+9. **Mobile.** The Android release build is signed with the debug key until you add a keystore; tokens are stored in the platform keystore (`flutter_secure_storage`), but there is no root/jailbreak detection or certificate pinning. Cleartext HTTP is allowed only in the debug manifest. Nothing here has been run on a device.
+10. **Free-plan skip limits are defined but not enforced** (an entitlement gap, not a vulnerability).
+11. **Real integrations are untested** against Firebase, Stripe and FCM: a mistake in an assumption about their behaviour would not have been caught.
+
+## What to do before launch
+
+* Run the CI pipeline and fix anything it finds; it is the first real build of the Docker images.
+* Set a CSP; restrict the Firebase web API key to your domains; turn on Firebase email-enumeration protection.
+* Add a Redis-backed rate limiter if you run more than one API instance.
+* Commission an independent penetration test, with the payment and account-recovery flows in scope.
+* Put `npm audit --omit=dev` in CI as a gate once the Firebase advisory is resolved upstream.
+
+## Reporting a vulnerability
+
+Add a `SECURITY.md` with a contact address of your choosing before the project is public; none exists yet.

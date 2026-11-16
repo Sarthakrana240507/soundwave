@@ -62,8 +62,10 @@ export class FakeIdentity implements IdentityProvider {
   async confirmPasswordReset(oobCode: string, newPassword: string) {
     const uid = this.resetCodes.get(oobCode);
     if (!uid) throw new AppError(400, 'BAD_REQUEST', 'Reset code is invalid or expired');
-    this.users.get(uid)!.password = newPassword;
+    const user = this.users.get(uid)!;
+    user.password = newPassword;
     this.resetCodes.delete(oobCode);
+    return { email: user.email };
   }
 }
 
