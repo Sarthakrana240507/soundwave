@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config/router.dart';
 import 'core/di/injection.dart';
@@ -8,6 +11,8 @@ import 'features/authentication/presentation/bloc/auth_bloc.dart';
 import 'features/downloads/data/download_manager.dart';
 import 'features/downloads/presentation/bloc/downloads_cubit.dart';
 import 'features/home/presentation/bloc/home_cubit.dart';
+import 'features/notifications/domain/notifications.dart';
+import 'features/notifications/presentation/bloc/notifications_cubit.dart';
 import 'features/music/domain/repositories.dart';
 import 'features/music/presentation/bloc/liked_cubit.dart';
 import 'features/player/domain/playback.dart';
@@ -29,6 +34,37 @@ class _SoundWaveAppState extends State<SoundWaveApp> {
   late final GoRouter _router = buildRouter(_auth);
   final _messenger = GlobalKey<ScaffoldMessengerState>();
 
+  StreamSubscription<void>? _pushMsgs;
+  StreamSubscription<String>? _pushOpens;
+
+  /// Push events: a message while open refreshes the badge; a tap opens the matching screen.
+  /// Routes come from [routeForNotification], which only ever yields known in-app paths.
+  void _wirePush(NotificationsCubit notifications) {
+    final push = getIt<PushService>();
+    _pushMsgs ??= push.messages.listen((_) => notifications.refreshUnread());
+    _pushOpens ??= push.openedRoutes.listen(_router.go);
+  }
+
+  /// If the user turned push on earlier, make sure this install's token is still registered for the account that just signed in.
+  Future<void> _resumePush() async {
+    final push = getIt<PushService>();
+    if (!push.available) return;
+    final notifications = context.read<NotificationsCubit>();
+    _wirePush(notifications);
+    try {
+      if ((await SharedPreferences.getInstance()).getBool('push.enabled') ?? false) await push.enable();
+      final launch = await push.launchRoute();
+      if (launch != null) _router.go(launch);
+    } catch (_) {/* push is best-effort */}
+  }
+
+  @override
+  void dispose() {
+    _pushMsgs?.cancel();
+    _pushOpens?.cancel();
+    super.dispose();
+  }
+
   /// Offline copies belong to one account. Bind them to whoever is signed in, then renew licenses if we're online.
   void _bindDownloads(String? userId) {
     if (!getIt.isRegistered<DownloadManager>()) return;
@@ -45,6 +81,7 @@ class _SoundWaveAppState extends State<SoundWaveApp> {
           BlocProvider(create: (_) => PlayerCubit(getIt<PlaybackController>())),
           BlocProvider(create: (_) => LikedCubit(getIt<LibraryRepository>())),
           BlocProvider(create: (_) => DownloadsCubit(getIt.isRegistered<DownloadManager>() ? getIt<DownloadManager>() : null)),
+          BlocProvider(create: (_) => NotificationsCubit(getIt<NotificationRepository>())),
           BlocProvider(create: (_) => PlaylistsCubit(getIt<PlaylistRepository>())),
           BlocProvider(create: (_) => HomeCubit(getIt(), getIt())),
           BlocProvider(create: (_) => SearchCubit(getIt<SearchRepository>())),
@@ -58,9 +95,12 @@ class _SoundWaveAppState extends State<SoundWaveApp> {
               context.read<PlaylistsCubit>().load();
               context.read<HomeCubit>().load();
               _bindDownloads(s.user?.id);
+              context.read<NotificationsCubit>().startPolling();
+              _resumePush();
             } else if (s.status == AuthStatus.unauthenticated) {
               context.read<LikedCubit>().clear();
               _bindDownloads(null);
+              context.read<NotificationsCubit>().clear();
               if (getIt.isRegistered<RoomGateway>()) getIt<RoomGateway>().disconnect(); // the socket's token is no longer valid
             }
           },

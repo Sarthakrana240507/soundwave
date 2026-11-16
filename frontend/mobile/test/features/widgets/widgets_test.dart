@@ -13,6 +13,7 @@ import 'package:soundwave_mobile/features/downloads/presentation/bloc/downloads_
 import 'package:soundwave_mobile/features/home/presentation/bloc/home_cubit.dart';
 import 'package:soundwave_mobile/features/home/presentation/pages/home_page.dart';
 import 'package:soundwave_mobile/features/music/domain/entities.dart';
+import 'package:soundwave_mobile/features/notifications/presentation/bloc/notifications_cubit.dart';
 import 'package:soundwave_mobile/features/music/domain/repositories.dart';
 import 'package:soundwave_mobile/features/music/presentation/bloc/liked_cubit.dart';
 import 'package:soundwave_mobile/features/music/presentation/widgets/song_tile.dart';
@@ -49,7 +50,7 @@ Widget host(Widget child, {List<Widget Function(Widget)> wrappers = const []}) {
   final player = PlayerCubit(playback);
   final liked = LikedCubit(library);
   final app = MultiBlocProvider(
-    providers: [BlocProvider<PlayerCubit>.value(value: player), BlocProvider<LikedCubit>.value(value: liked), BlocProvider<DownloadsCubit>(create: (_) => DownloadsCubit(null))],
+    providers: [BlocProvider<PlayerCubit>.value(value: player), BlocProvider<LikedCubit>.value(value: liked), BlocProvider<DownloadsCubit>(create: (_) => DownloadsCubit(null)), BlocProvider<NotificationsCubit>(create: (_) => NotificationsCubit(MockNotificationRepo()))],
     child: MaterialApp.router(
       theme: AppTheme.dark(),
       routerConfig: GoRouter(routes: [

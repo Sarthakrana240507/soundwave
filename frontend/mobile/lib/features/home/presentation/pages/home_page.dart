@@ -1,3 +1,4 @@
+import '../../../notifications/presentation/bloc/notifications_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +29,14 @@ class HomePage extends StatelessWidget {
             builder: (context, s) {
               final player = context.read<PlayerCubit>();
               return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 8, top: 4),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    IconButton(tooltip: 'Friends', icon: const Icon(Icons.people_alt_outlined), onPressed: () => context.push('/friends')),
+                    const _BellButton(),
+                    IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings_outlined), onPressed: () => context.push('/settings')),
+                  ]),
+                ),
                 Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: Semantics(header: true, child: Text('${greeting()}, $name', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900)))),
                 _section<List<RecentPlay>>(s.recent, hideWhenEmpty: true, builder: (d) => Shelf(title: 'Continue listening', children: [for (final r in d) MediaCard(id: r.song.id, title: r.song.title, subtitle: r.resumeAtSec != null ? 'Resume at ${r.resumeAtSec! ~/ 60}:${(r.resumeAtSec! % 60).toString().padLeft(2, '0')}' : r.song.artistName, imageUrl: r.song.coverUrl, onTap: () => player.play([r.song], source: 'home', resumeAt: Duration(seconds: r.resumeAtSec ?? 0)))])),
                 _section<List<DailyMix>>(s.mixes, hideWhenEmpty: true, builder: (d) => Shelf(title: 'Made for you', children: [for (final m in d) MediaCard(id: m.id, title: m.name, subtitle: '${m.songs.length} songs', onTap: () => player.play(m.songs, source: 'recommendation'))])),
@@ -74,4 +83,18 @@ class HomePage extends StatelessWidget {
         Padding(padding: const EdgeInsets.fromLTRB(16, 20, 16, 4), child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800))),
         for (var i = 0; i < d.length; i++) SongTile(song: d[i], queue: d, index: i, source: 'home', showIndex: numbered),
       ]));
+}
+
+/// Notifications entry with the unread count. The count is announced to screen readers, not just drawn.
+class _BellButton extends StatelessWidget {
+  const _BellButton();
+  @override
+  Widget build(BuildContext context) => BlocSelector<NotificationsCubit, NotificationsState, int>(
+        selector: (s) => s.unread,
+        builder: (context, unread) => IconButton(
+          tooltip: unread == 0 ? 'Notifications' : 'Notifications, $unread unread',
+          icon: Badge(isLabelVisible: unread > 0, label: Text(unread > 99 ? '99+' : '$unread'), child: const Icon(Icons.notifications_none_rounded)),
+          onPressed: () => context.push('/notifications'),
+        ),
+      );
 }

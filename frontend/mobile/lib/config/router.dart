@@ -1,3 +1,7 @@
+import '../features/notifications/presentation/pages/notifications_page.dart';
+import '../features/settings/presentation/pages/settings_page.dart';
+import '../features/social/presentation/pages/friends_page.dart';
+import '../features/social/presentation/pages/profile_page.dart';
 import '../features/rooms/presentation/pages/room_page.dart';
 import '../features/rooms/presentation/pages/rooms_page.dart';
 import '../features/playlist/presentation/pages/playlist_page.dart';
@@ -68,6 +72,10 @@ GoRouter buildRouter(AuthBloc auth) => GoRouter(
             StatefulShellBranch(routes: [GoRoute(path: '/premium', builder: (_, _) => const PremiumPage())]),
           ],
         ),
+        GoRoute(path: '/friends', builder: (_, _) => const FriendsPage()),
+        GoRoute(path: '/user/:id', builder: (_, s) => ProfilePage(userId: s.pathParameters['id']!)),
+        GoRoute(path: '/notifications', builder: (_, _) => const NotificationsPage()),
+        GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
         GoRoute(path: '/room/:code', builder: (_, s) => RoomPage(code: s.pathParameters['code']!.toUpperCase())),
         GoRoute(path: '/playlist/:id', builder: (_, s) => PlaylistPage(id: s.pathParameters['id']!)),
         GoRoute(path: '/album/:id', builder: (_, s) => AlbumPage(id: s.pathParameters['id']!)),

@@ -1,5 +1,12 @@
 import '../../features/playlist/data/playlist_repository_impl.dart';
+import '../../features/notifications/data/firebase_push_service.dart';
+import '../../features/notifications/data/notification_repository_impl.dart';
+import '../../features/notifications/domain/notifications.dart';
 import '../../features/rooms/data/room_gateway_impl.dart';
+import '../../features/settings/data/account_repository_impl.dart';
+import '../../features/settings/domain/account.dart';
+import '../../features/social/data/social_repository_impl.dart';
+import '../../features/social/domain/social.dart';
 import '../../features/rooms/domain/rooms.dart';
 import '../../features/playlist/domain/playlist.dart';
 import 'package:flutter/foundation.dart';
@@ -47,16 +54,21 @@ Future<void> configureDependencies({required SoundWaveAudioHandler? audioHandler
     ..registerSingleton<HistoryRepository>(HistoryRepositoryImpl(getIt()))
     ..registerSingleton<PlaylistRepository>(PlaylistRepositoryImpl(getIt()))
     ..registerSingleton<RoomGateway>(RoomGatewayImpl(getIt(), getIt()))
+    ..registerSingleton<SocialRepository>(SocialRepositoryImpl(getIt()))
+    ..registerSingleton<NotificationRepository>(NotificationRepositoryImpl(getIt()))
+    ..registerSingleton<AccountRepository>(AccountRepositoryImpl(getIt()))
     ..registerSingleton<QueuePersistence>(QueuePersistence(prefs));
+
+  // One id per install: identifies this device for download quotas and push registration.
+  var deviceId = prefs.getString('deviceId');
+  if (deviceId == null) {
+    deviceId = const Uuid().v4();
+    await prefs.setString('deviceId', deviceId);
+  }
 
   // Offline copies need a private directory; browsers have none, so the feature is simply absent on web.
   if (!kIsWeb) {
     final docs = await getApplicationDocumentsDirectory();
-    var deviceId = prefs.getString('deviceId');
-    if (deviceId == null) {
-      deviceId = const Uuid().v4(); // identifies this install to the server for per-device download quotas
-      await prefs.setString('deviceId', deviceId);
-    }
     getIt.registerSingleton<DownloadManager>(DownloadManager(
       remote: DownloadRemoteImpl(getIt()),
       store: FileDownloadStore(Directory('${docs.path}/downloads')),
@@ -65,6 +77,16 @@ Future<void> configureDependencies({required SoundWaveAudioHandler? audioHandler
       deviceId: deviceId,
     ));
   }
+
+  // Push needs a real Firebase project; without one we say so instead of pretending.
+  getIt.registerSingleton<PushService>(
+    kIsWeb
+        ? const NoPushService('Push notifications are available in the mobile apps.')
+        : !firebaseReady
+            ? const NoPushService('Push notifications need a Firebase project, which this build was not configured with.')
+            : FirebasePushService(
+                repo: getIt<NotificationRepository>(), deviceId: deviceId, platform: defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android', deviceName: 'SoundWave app'),
+  );
 
   if (audioHandler != null) getIt.registerSingleton<PlaybackController>(audioHandler);
 

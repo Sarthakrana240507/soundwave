@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:soundwave_mobile/core/network/token_store.dart';
 import 'package:soundwave_mobile/features/authentication/domain/auth.dart';
 import 'package:soundwave_mobile/features/music/domain/entities.dart';
+import 'package:soundwave_mobile/features/notifications/domain/notifications.dart';
 import 'package:soundwave_mobile/features/music/domain/repositories.dart';
 import 'package:soundwave_mobile/features/player/domain/playback.dart';
 import 'package:soundwave_mobile/features/player/domain/queue_model.dart';
@@ -21,6 +22,7 @@ class MockDiscovery extends Mock implements DiscoveryRepository {}
 class MockSearch extends Mock implements SearchRepository {}
 class MockLibrary extends Mock implements LibraryRepository {}
 class MockHistory extends Mock implements HistoryRepository {}
+class MockNotificationRepo extends Mock implements NotificationRepository {}
 
 /// In-memory token store (no platform keychain in unit tests).
 class MemoryTokenStore implements TokenStore {
