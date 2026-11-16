@@ -1,0 +1,129 @@
+# SoundWave production-style stack: MongoDB + Redis + API + web app + admin studio.
+#
+#   cp docker/.env.example docker/.env      # then fill in the secrets (see docs/deployment/README.md)
+#   docker compose -f docker/docker-compose.yml --env-file docker/.env up -d --build
+#
+# Secrets are marked `:?` so Compose REFUSES to start if one is missing, instead of starting with an empty or default value.
+# Only the web (8080) and admin (8081) ports are published; MongoDB, Redis and the API stay on the private network. The web and
+# admin containers reverse-proxy /api and /socket.io to the API, which keeps the refresh-token cookie same-site.
+#
+# NOTE: written and reviewed, but not run in the environment this project was developed in (no Docker available there).
+
+name: soundwave
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: soundwave
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_PASSWORD:?set MONGO_PASSWORD (URL-safe characters only, e.g. openssl rand -hex 24)}"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD (URL-safe characters only)}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  api:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      # 1 = the bundled nginx. Set 2 if you put a TLS-terminating load balancer in front of it.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # The public origin of the web app: the API is reached through it (same-origin), and Stripe/Firebase links point at it.
+      API_BASE_URL: "${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL, e.g. https://app.example.com}"
+      APP_WEB_URL: ${PUBLIC_WEB_URL}
+      CORS_ORIGINS: "${PUBLIC_WEB_URL},${PUBLIC_ADMIN_URL:?set PUBLIC_ADMIN_URL, e.g. https://admin.example.com}"
+      MONGODB_URI: mongodb://soundwave:${MONGO_PASSWORD}@mongo:27017/soundwave?authSource=admin
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      JWT_ACCESS_SECRET: "${JWT_ACCESS_SECRET:?generate with: openssl rand -base64 48}"
+      STREAM_URL_SECRET: "${STREAM_URL_SECRET:?generate with: openssl rand -base64 48}"
+      # Identity provider. Without this the API cannot verify Firebase sign-ins.
+      FIREBASE_SERVICE_ACCOUNT_BASE64: "${FIREBASE_SERVICE_ACCOUNT_BASE64:?base64 of the Firebase service-account JSON (never commit it)}"
+      FIREBASE_WEB_API_KEY: ${FIREBASE_WEB_API_KEY:-}
+      # Optional integrations: blank means "off" (the API reports that feature as not configured instead of faking it).
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-SoundWave <no-reply@example.com>}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PRICE_PREMIUM: ${STRIPE_PRICE_PREMIUM:-}
+      STRIPE_PRICE_FAMILY: ${STRIPE_PRICE_FAMILY:-}
+      STRIPE_PRICE_STUDENT: ${STRIPE_PRICE_STUDENT:-}
+      CHECKOUT_SUCCESS_URL: ${CHECKOUT_SUCCESS_URL:-}
+      CHECKOUT_CANCEL_URL: ${CHECKOUT_CANCEL_URL:-}
+      BILLING_RETURN_URL: ${BILLING_RETURN_URL:-}
+      STORAGE_DIR: /data/storage
+    volumes:
+      - media:/data/storage
+    expose:
+      - "4000"
+
+  web:
+    build:
+      context: ..
+      dockerfile: docker/spa.Dockerfile
+      args:
+        APP: web
+        VITE_API_URL: ${PUBLIC_WEB_URL}
+        VITE_FIREBASE_API_KEY: "${VITE_FIREBASE_API_KEY:?Firebase web config (public identifier)}"
+        VITE_FIREBASE_AUTH_DOMAIN: "${VITE_FIREBASE_AUTH_DOMAIN:?Firebase web config}"
+        VITE_FIREBASE_PROJECT_ID: "${VITE_FIREBASE_PROJECT_ID:?Firebase web config}"
+        VITE_FIREBASE_APP_ID: "${VITE_FIREBASE_APP_ID:?Firebase web config}"
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_started }
+    environment:
+      API_UPSTREAM: api:4000
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+
+  admin:
+    build:
+      context: ..
+      dockerfile: docker/spa.Dockerfile
+      args:
+        APP: admin
+        VITE_API_URL: ${PUBLIC_ADMIN_URL}
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID}
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_started }
+    environment:
+      API_UPSTREAM: api:4000
+    ports:
+      - "${ADMIN_PORT:-8081}:8080"
+
+volumes:
+  mongo-data:
+  redis-data:
+  media:

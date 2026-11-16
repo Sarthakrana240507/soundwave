@@ -15,23 +15,33 @@ legacy/             Archived JS prototype (reference only; see git history `f86b
 
 | Phase | Status |
 |---|---|
-| 1 Monorepo + tooling | Backend done; Flutter/React projects not yet initialised |
+| 1 Monorepo + tooling | Done: backend, web, admin and mobile projects, lint/type/test scripts, CI workflow (`.github/workflows/ci.yml`) |
 | 2 Backend foundation | Done: env validation, pino logging, Helmet/CORS/rate-limit, NoSQL sanitiser, error envelope, health checks, JWT/RBAC middleware |
-| 3 Database | Done: all 19 Mongoose models, indexes, unique constraints. Seed scripts pending |
+| 3 Database | Done: all 19 Mongoose models, indexes, unique constraints, seed script (synthetic CC0 audio, demo only) |
 | 4 Authentication | Done and tested with a fake identity provider/mailer. NOT yet verified against real Firebase/SMTP (needs credentials) |
 | 5 Music catalog | Done: genres/artists/albums/songs read APIs (keyset pagination), artist+admin upload with magic-byte validation and moderation, signed + Range streaming, entitlement check, seed (synthetic CC0 audio), `make-admin` script. **Local-disk storage only** — Cloudinary/S3 drivers not implemented |
-| 8-9 Playlists, library, history, search, recommendations | Done and tested (125 tests). Search is regex + edit-distance fuzzy over a bounded pool (no dedicated engine). No Redis caching yet |
+| 8-9 Playlists, library, history, search, recommendations | Done and tested. Search is regex + edit-distance fuzzy over a bounded pool (no dedicated engine). No Redis caching yet |
 | Social, notifications, downloads, subscriptions, admin, realtime rooms | Done and tested: follow graph + activity feed, durable job queue (email/push), FCM + SMTP providers (skip cleanly when unconfigured), entitlement-checked downloads, signed payment webhooks, admin console APIs, Socket.IO rooms with Redis adapter |
 | API docs | `docs/api/openapi.json` + Postman collection are generated from the live routes/validators (`npm run docs:gen`); Swagger UI at `/api/docs` outside production |
-| Web app (`frontend/web`) | Built and verified: 34 unit/component tests + 12 Playwright E2E tests against the real backend (in-memory DB, fake identity provider). Firebase sign-in itself is NOT verified (needs your Firebase project). No admin UI yet |
+| Web app (`frontend/web`) | Built and verified: 40 unit/component tests + 12 Playwright E2E tests against the real backend (in-memory DB, fake identity provider). Subscribe / Manage-billing UI wired to checkout. Firebase sign-in itself is NOT verified (needs your Firebase project) |
 | Studio (`frontend/admin`) | Built and verified: admin dashboard with validated-palette charts, song moderation, upload, artists/albums/genres, users, reports, subscriptions, audit log, plus an artist workspace. 16 unit tests + 9 Playwright E2E tests (incl. artist→admin→listener publishing). Not yet: Firebase sign-in against a real project |
 | Flutter app (`frontend/mobile`) | **Feature-complete for the planned scope; not yet run on a device.** 282 `flutter test` tests (+2 opt-in live tests), `flutter analyze` clean. Built: auth (Firebase → backend session, secure token storage), home/recommendations, search, album/artist/genre, liked songs, playlists (optimistic, version-conflict aware), full player with background audio and queue persistence, **offline downloads** (server-authorised, resumable, per-account, license-checked; not on web), **listening rooms** (Socket.IO, server-authoritative sync with drift correction and reconnect), **friends feed, profiles, follow**, **notification inbox** with unread badge (polled every 60 s), **settings** (profile edit, privacy, notification preferences, delete account). **Android debug APK builds** (`flutter build apk --debug`); after fixing a Kotlin/Gradle mismatch and removing 8 unused plugins. **Not verified:** running on a real device or emulator, iOS (needs Xcode), real Firebase sign-in, **push notifications** (FCM code is written and only activates when the build has a Firebase project; never exercised), Android release signing. The Playwright suite on the Flutter web build (`frontend/mobile/e2e`) is **not passing** (browser text-entry flake); see its README |
+| Payments (Phase 13) | **Stripe Checkout + billing portal built and tested against a fake provider** (`POST /subscriptions/checkout`, `/portal`; server-side prices and redirect URLs; no double subscriptions; plan changes only via the signed webhook). **Never exercised against real Stripe**: needs `STRIPE_SECRET_KEY`, price ids and a webhook endpoint. Free-plan skip limits are defined but **not enforced** |
+| Deployment (Phase 15) | Dockerfiles (API; web/admin via nginx with the `/api` + WebSocket proxy), `docker/docker-compose.yml`, CI pipeline, and `docs/deployment/README.md`. The compiled API was started and health-checked by hand and the web/admin production builds verified, but **the Docker images and compose stack have never been built or run** (no Docker on the development machine); the CI `docker` job is their first real test |
+| Configuration | `.env.example` now loads as-is (blank = unset; this was previously broken: `cp .env.example .env` made the server refuse to start) and production refuses the example's placeholder secrets. Covered by tests |
+
+## Documentation
+
+* [Architecture and design decisions](docs/architecture/overview.md)
+* [Testing: what is covered, how to run it, known gaps](docs/testing/README.md)
+* [Deployment guide](docs/deployment/README.md): environment, Docker, Stripe, Firebase, backups, hardening checklist
+* API reference: `docs/api/openapi.json` (OpenAPI 3.1) and `postman/SoundWave.postman_collection.json`, generated from the code
 
 ## Backend quickstart
 
 ```bash
 cd backend
-cp .env.example .env     # fill in secrets
+cp .env.example .env     # then set MONGODB_URI and replace the two change-me secrets (optional settings may stay blank)
 npm install
 npm run dev              # needs MongoDB (local or Atlas); Redis optional
 npm test                 # uses mongodb-memory-server, no external services

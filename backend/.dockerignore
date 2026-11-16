@@ -1,0 +1,13 @@
+node_modules
+dist
+tests
+coverage
+storage
+.env
+.env.*
+!.env.example
+**/firebase-service-account.json
+*serviceAccount*.json
+*.log
+Dockerfile
+.dockerignore

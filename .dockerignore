@@ -1,0 +1,24 @@
+# Build context for docker/spa.Dockerfile is the repository root; keep it small and keep secrets out of image layers.
+.git
+.github
+legacy
+docs
+postman
+database
+frontend/mobile
+**/node_modules
+**/dist
+**/build
+**/test-results
+**/playwright-report
+**/coverage
+backend
+.env
+.env.*
+!.env.example
+**/firebase-service-account.json
+*serviceAccount*.json
+*.pem
+*.key
+*.log
+.DS_Store
