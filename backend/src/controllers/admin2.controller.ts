@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import type { z } from 'zod';
 import { adminService as a } from '../services/admin.service.js';
 import { audit } from '../services/audit.service.js';
+import { billingService as billing } from '../services/billing.service.js';
 import { subscriptionService as sub } from '../services/subscription.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { created, ok } from '../utils/response.js';
@@ -52,5 +53,7 @@ export const publicOpsController = {
   report: asyncHandler(async (req, res) => created(res, await a.createReport(uid(req), b(req)))),
   plans: asyncHandler(async (_req, res) => ok(res, sub.plans())),
   mySubscription: asyncHandler(async (req, res) => ok(res, await sub.me(uid(req)))),
+  checkout: asyncHandler(async (req, res) => ok(res, await billing.createCheckout(uid(req), b<z.infer<typeof v.checkoutBody>>(req).plan))),
+  portal: asyncHandler(async (req, res) => ok(res, await billing.createPortal(uid(req)))),
   artistAnalytics: asyncHandler(async (req, res) => ok(res, await a.artistAnalytics(uid(req), q<z.infer<typeof v.analyticsQuery>>(req).days))),
 };

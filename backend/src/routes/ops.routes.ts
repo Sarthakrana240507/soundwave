@@ -12,6 +12,8 @@ export const subscriptionsRouter = Router();
 subscriptionsRouter.use(authenticate);
 subscriptionsRouter.get('/plans', p.plans);
 subscriptionsRouter.get('/me', p.mySubscription);
+subscriptionsRouter.post('/checkout', validate({ body: v.checkoutBody }), p.checkout);
+subscriptionsRouter.post('/portal', p.portal);
 
 export const reportsRouter = Router();
 reportsRouter.use(authenticate);

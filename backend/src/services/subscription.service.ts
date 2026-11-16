@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { Subscription, User } from '../models/index.js';
 import { AppError, badRequest, notFound } from '../utils/errors.js';
 import { logger } from '../utils/logger.js';
+import { billingService } from './billing.service.js';
 import { entitlementsFor, PLANS, type Plan } from './entitlement.service.js';
 import { notify } from './notification.service.js';
 
@@ -27,6 +28,7 @@ const eventSchema = z.object({
   data: z.object({
     object: z.object({
       id: z.string().min(1).max(100),
+      customer: z.string().min(1).max(100).optional(),
       status: z.string(),
       current_period_end: z.number().int().optional(),
       metadata: z.object({ userId: z.string().regex(/^[a-f\d]{24}$/i), plan: z.enum(['premium', 'family', 'student']) }),
@@ -49,6 +51,7 @@ export const subscriptionService = {
     return {
       plan: user.plan,
       entitlements: entitlementsFor(user.plan),
+      checkoutPlans: billingService.availablePlans(),
       subscription: sub ? { status: sub.status, provider: sub.provider, currentPeriodEnd: sub.currentPeriodEnd ?? null } : null,
     };
   },
@@ -89,7 +92,7 @@ export const subscriptionService = {
       await Subscription.findOneAndUpdate(
         filter,
         {
-          $set: { userId: user._id, plan: obj.metadata.plan, status: next.status, currentPeriodEnd: obj.current_period_end ? new Date(obj.current_period_end * 1000) : undefined, lastEventAt: eventAt },
+          $set: { userId: user._id, plan: obj.metadata.plan, ...(obj.customer ? { providerCustomerId: obj.customer } : {}), status: next.status, currentPeriodEnd: obj.current_period_end ? new Date(obj.current_period_end * 1000) : undefined, lastEventAt: eventAt },
           $push: { processedEventIds: { $each: [eventId], $slice: -50 } },
         },
         { upsert: true },

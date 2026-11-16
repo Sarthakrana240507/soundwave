@@ -7,6 +7,7 @@ const schema = new Schema(
     status: { type: String, enum: ['active', 'past_due', 'canceled', 'expired'], required: true, index: true },
     provider: { type: String, enum: ['none', 'stripe', 'razorpay'], default: 'none' },
     providerSubscriptionId: { type: String },
+    providerCustomerId: { type: String }, // lets us open the provider's billing portal; learned from verified webhooks only
     currentPeriodEnd: Date,
     // Provider webhook event ids already applied (idempotent webhook processing).
     processedEventIds: [{ type: String }],

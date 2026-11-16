@@ -1,6 +1,8 @@
 import { useMySub, usePlans } from '@/api/hooks';
 import { ListSkeleton } from '@/components/cards';
-import { Button, QueryBoundary } from '@/components/ui';
+import { Button, QueryBoundary, toast } from '@/components/ui';
+import { send, toApiError } from '@/lib/api';
+import { useState } from 'react';
 import { cn } from '@/lib/cn';
 
 const perks = (e: { offlineDownloads: boolean; maxAudioQuality: string; skipsPerHour: number | null; showAds: boolean; exclusiveContent: boolean; listeningRoomsHost: boolean }) => [
@@ -12,9 +14,25 @@ const perks = (e: { offlineDownloads: boolean; maxAudioQuality: string; skipsPer
   e.listeningRoomsHost ? 'Host listening rooms' : 'Join listening rooms',
 ];
 
+/** Hosted payment pages live on the provider's domain; this asks our server for one and sends the browser there. */
+async function goTo(path: string, body?: object) {
+  const { data } = await send<{ url: string }>('post', path, body ?? {});
+  window.location.assign(data.url);
+}
+
 export default function Premium() {
   const plans = usePlans();
   const mine = useMySub();
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = async (key: string, path: string, body?: object) => {
+    setBusy(key);
+    try { await goTo(path, body); } catch (e) {
+      const err = toApiError(e);
+      toast.error(err.code === 'PAYMENTS_NOT_CONFIGURED' || err.code === 'PLAN_UNAVAILABLE' ? "Payments aren't available yet. Please check back soon." : err.code === 'ALREADY_SUBSCRIBED' ? 'You already have a subscription — use "Manage billing".' : err.message);
+      setBusy(null);
+    }
+  };
+  const canManage = mine.data?.subscription && mine.data.plan !== 'free';
   return (
     <div className="mx-auto max-w-screen-lg space-y-8 pt-2">
       <header className="space-y-2"><h1 className="text-4xl font-black tracking-tight">Go Premium</h1><p className="max-w-xl text-muted">Better sound, no ads, and the full SoundWave experience.</p></header>
@@ -28,14 +46,17 @@ export default function Premium() {
                 <section key={p.id} aria-label={p.label} className={cn('flex flex-col gap-4 rounded-3xl border bg-surface p-5', current ? 'border-brand' : 'border-line')}>
                   <div><h2 className="text-xl font-bold">{p.label}</h2><p className="text-3xl font-black">{p.priceMonthlyUsd === 0 ? 'Free' : `$${p.priceMonthlyUsd}`}{p.priceMonthlyUsd > 0 && <span className="text-sm font-medium text-muted"> /mo</span>}</p></div>
                   <ul className="flex-1 space-y-1.5 text-sm text-muted">{perks(p.entitlements).map((x) => <li key={x}>✓ {x}</li>)}</ul>
-                  {current ? <Button variant="secondary" disabled>Current plan</Button> : p.id === 'free' ? null : <Button disabled title="Checkout isn't connected yet">Coming soon</Button>}
+                  {current ? (canManage ? <Button variant="secondary" disabled={busy !== null} onClick={() => void run('portal', '/subscriptions/portal')}>{busy === 'portal' ? 'Opening…' : 'Manage billing'}</Button> : <Button variant="secondary" disabled>Current plan</Button>)
+                    : p.id === 'free' ? null
+                    : mine.data?.checkoutPlans.includes(p.id) ? <Button disabled={busy !== null || !!canManage} title={canManage ? 'Manage your current subscription from its plan card' : undefined} onClick={() => void run(p.id, '/subscriptions/checkout', { plan: p.id })}>{busy === p.id ? 'Redirecting…' : 'Subscribe'}</Button>
+                    : <Button disabled title="This plan can't be purchased yet">Not available yet</Button>}
                 </section>
               );
             })}
           </div>
         )}
       </QueryBoundary>
-      <p className="text-xs text-muted">Payments aren't enabled in this environment. Plans change only after our payment provider confirms a purchase.</p>
+      <p className="text-xs text-muted">You'll pay on our payment provider's secure page. Your plan changes only after the provider confirms the payment, which usually takes a few seconds.</p>
     </div>
   );
 }

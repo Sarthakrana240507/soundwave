@@ -27,6 +27,15 @@ const schema = z.object({
   CLOUDINARY_API_SECRET: z.string().optional(),
   STREAM_URL_SECRET: z.string().min(32, 'STREAM_URL_SECRET must be at least 32 characters'),
   PAYMENT_WEBHOOK_SECRET: z.string().min(16).optional(),
+  // Checkout (Stripe). All optional: without STRIPE_SECRET_KEY the checkout endpoints answer 503 PAYMENTS_NOT_CONFIGURED.
+  STRIPE_SECRET_KEY: z.string().min(8).optional(),
+  STRIPE_PRICE_PREMIUM: z.string().optional(),
+  STRIPE_PRICE_FAMILY: z.string().optional(),
+  STRIPE_PRICE_STUDENT: z.string().optional(),
+  // Where Stripe sends the browser afterwards. Fixed server-side; never taken from a request (open-redirect protection).
+  CHECKOUT_SUCCESS_URL: z.string().url().optional(),
+  CHECKOUT_CANCEL_URL: z.string().url().optional(),
+  BILLING_RETURN_URL: z.string().url().optional(),
   STORAGE_DIR: z.string().default('./storage'),
   UPLOAD_MAX_MB: z.coerce.number().int().positive().default(30),
   STREAM_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
