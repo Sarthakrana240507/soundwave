@@ -58,11 +58,12 @@ async function searchType(type: SType, p: Params, limit: number, offset: number)
   if (p.genreId && (type === 'song' || type === 'album')) filter.genreIds = p.genreId;
   if (p.artistId && (type === 'song' || type === 'album')) filter.artistId = p.artistId;
 
+  // Candidates are scored on a THIN projection (just the fields ranking needs). Populating artist/album for up to 200 hits, and 400 more
+  // for typo tolerance, to then return 20 was most of the cost of a search; only the visible page is hydrated, below.
+  const rankFields = [s.field, s.popularity, s.recency].filter(Boolean).join(' ');
   const load = (f: Record<string, unknown>, n: number, sort?: Record<string, 1 | -1>) => {
-    let query = s.model.find(f).limit(n);
+    let query = s.model.find(f).select(rankFields).limit(n);
     if (sort) query = query.sort(sort);
-    if (s.select) query = query.select(s.select);
-    if (s.populate) query = query.populate(s.populate);
     return query.lean() as Promise<any[]>;
   };
 
@@ -90,11 +91,18 @@ async function searchType(type: SType, p: Params, limit: number, offset: number)
   });
   const page = scored.slice(offset, offset + limit + 1);
   const hasMore = page.length > limit;
-  return {
-    items: page.slice(0, limit).map((x) => ({ ...(s.map(x.d) as object), ...(x.fuzzy ? { fuzzyMatch: true } : {}) })),
-    nextOffset: hasMore ? offset + limit : null,
-    total: scored.length,
-  };
+  const visible = page.slice(0, limit);
+
+  // Hydrate only what the client will see, preserving the ranked order. A document deleted in the meantime is simply dropped.
+  let hydrate = s.model.find({ _id: { $in: visible.map((x) => x.d._id) } });
+  if (s.select) hydrate = hydrate.select(s.select);
+  if (s.populate) hydrate = hydrate.populate(s.populate);
+  const full = new Map((await hydrate.lean() as any[]).map((d) => [String(d._id), d]));
+  const items = visible.flatMap((x) => {
+    const doc = full.get(String(x.d._id));
+    return doc ? [{ ...(s.map(doc) as object), ...(x.fuzzy ? { fuzzyMatch: true } : {}) }] : [];
+  });
+  return { items, nextOffset: hasMore ? offset + limit : null, total: scored.length };
 }
 
 const decodeOffset = (c?: string) => {

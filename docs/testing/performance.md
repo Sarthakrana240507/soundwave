@@ -38,13 +38,15 @@ The first run at 30,000 songs showed the two catalogue list endpoints (what Home
 | `GET /health/ready` (framework floor) | 24,404 | 1.0 | 2.5 | 5.4 | 0 |
 | `GET /songs` (newest, page of 20) | 1,725 | 15.9 | 36.2 | 61.3 | 0 |
 | `GET /songs?sort=popular` | 1,919 | 16.4 | 21.7 | 26.6 | 0 |
-| `GET /search?q=…` (songs) | 180 | 171.2 | 241.4 | 282.1 | 0 |
-| `GET /search` with a typo | 110 | 290.5 | 330.6 | 357.4 | 0 |
+| `GET /search?q=…` (songs) † | 259 | 118.3 | 173.0 | 252.0 | 0 |
+| `GET /search` with a typo † | 155 | 203.8 | 262.4 | 287.1 | 0 |
 | `GET /recommendations` | 155 | 203.7 | 244.1 | 270.0 | 0 |
 | `GET /playlists/:id` (25 tracks) | 1,400 | 22.7 | 27.1 | 32.2 | 0 |
 | `GET /library/liked-songs` | 2,226 | 14.1 | 18.0 | 21.6 | 0 |
 | `POST /history` (write) | 2,906 | 10.7 | 13.4 | 15.9 | 0 |
 | `GET /songs/:id/stream` (Range, 64 KB) | 4,702 | 6.3 | 9.9 | 12.2 | 0 |
+
+† Search was optimised after this table was taken (see below), so these two rows come from a separate `ONLY=search` run on the same dataset (6 s, 32 clients); before the change they were 180 req/s (p95 241 ms) and 110 req/s (p95 331 ms).
 
 ## Unloaded latency (concurrency 1): how long one request really takes
 
@@ -53,8 +55,8 @@ The first run at 30,000 songs showed the two catalogue list endpoints (what Home
 | `GET /health/ready` (floor) | 10,969 | 0.1 | 0.1 | 0.2 |
 | `GET /songs` (newest) | 1,340 | 0.7 | 1.0 | 1.5 |
 | `GET /songs?sort=popular` | 1,188 | 0.8 | 1.1 | 1.9 |
-| `GET /search?q=…` (songs) | 60 | **22.7** | 24.4 | 29.3 |
-| `GET /search` with a typo | 42 | **23.6** | 26.1 | 29.8 |
+| `GET /search?q=…` (songs) | 68 | **19.8** | 21.9 | 25.1 |
+| `GET /search` with a typo | 46 | **21.2** | 24.3 | 26.6 |
 | `GET /recommendations` | 124 | 7.4 | 11.5 | 13.9 |
 | `GET /playlists/:id` (25 tracks) | 856 | 1.1 | 1.5 | 2.7 |
 | `GET /library/liked-songs` | 1,205 | 0.8 | 1.0 | 2.0 |
@@ -66,7 +68,7 @@ Zero errors in every scenario.
 ## What this means
 
 * **Most endpoints are cheap**: a request takes about 1 ms unloaded, and playlists, library, history writes and audio range requests sustain thousands of requests per second on one core.
-* **Search is the slow one: about 23 ms per request even with no load**, regardless of whether the query has a typo. Under load it tops out around 110 to 180 requests per second. **I have not profiled where that time goes** (a scan of titles inside MongoDB versus candidate scoring in the API), so I am not claiming a cause. It is by far the first thing to profile, and the architecture notes already say search is a bounded-pool regex plus edit-distance ranker, not a search engine. At this catalogue size it is acceptable; if it grows or search becomes popular, move it to Atlas Search/Elasticsearch.
+* **Search is the slow one: about 20 ms per request even with no load.** A search used to load up to 200 fully populated songs (each pulling its artist and album), score them, and return 20; it now scores on a thin projection and loads full documents for the visible page only. That bought about 3 ms unloaded and roughly 40% more throughput under load (180 → 259 req/s). The remaining ~20 ms is **not yet explained**: the likely cause is the unanchored, case-insensitive title match, which no index can serve (MongoDB has to examine documents), but I have not confirmed that with `explain`. That is the first thing to look at next. At this catalogue size it is acceptable; if it grows or search becomes popular, move it to Atlas Search/Elasticsearch (the architecture notes already say search is a bounded-pool regex plus edit-distance ranker, not a search engine).
 * **Recommendations are cheap per request (about 7 ms unloaded)** but cost more than most under load (155 req/s). They are intentionally **not cached**: feedback such as "hide this" must take effect on the next request, and stale recommendations are a worse failure than slow ones. A short per-user cache with explicit invalidation on feedback and plays would be the next step if needed.
 * **Scaling:** the API is stateless (sockets use the Redis adapter), so more replicas raise throughput roughly linearly until MongoDB becomes the limit. Rate limiting is per instance (see the security notes).
 * **Not measured:** the real-time layer (many concurrent sockets), file upload throughput, large notification fan-out, MongoDB on separate hardware, cold-cache behaviour, anything over a real network, and the clients' own rendering performance.

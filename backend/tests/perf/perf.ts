@@ -4,6 +4,7 @@
  *   npm run perf                 # default dataset (~30k songs, 200k plays)
  *   SIZE=small npm run perf      # quick smoke (~3k songs)
  *   DURATION=15 CONCURRENCY=64 npm run perf
+ *   ONLY=search npm run perf     # only scenarios whose name contains the text
  *
  * What it does: starts an in-memory MongoDB, fills it with a realistic catalogue, history and playlists, runs the REAL API server
  * as a separate process (so client and server do not share an event loop), and drives it with concurrent authenticated clients.
@@ -130,7 +131,9 @@ async function main() {
     const T = (i: number) => tokens[i % tokens.length]!;
 
     const results: Stat[] = [];
+    const only = process.env.ONLY?.toLowerCase(); // e.g. ONLY=search runs just the scenarios whose name contains it
     const go = async (name: string, f: (i: number) => { url: string; init?: RequestInit; ok?: (s: number) => boolean }) => {
+      if (only && !name.toLowerCase().includes(only)) return;
       process.stdout.write(`  ${name} … `);
       const r = await run(name, DURATION_S, CONCURRENCY, f);
       results.push(r);
