@@ -49,9 +49,12 @@ async function loadCurrent(): Promise<void> {
     return;
   }
   void report(false);
-  usePlayer.setState({ loading: true });
+  // A load caused by the user pressing Next counts as a skip (free plans have an hourly allowance, enforced by the server).
+  const skipFrom = s.skipFrom;
+  usePlayer.setState({ loading: true, skipFrom: null });
   try {
-    const { data } = await get<{ url: string; expiresAt: string }>(`/songs/${song.id}/stream-url`);
+    const { data } = await get<{ url: string; expiresAt: string; skipsRemaining?: number | null }>(`/songs/${song.id}/stream-url`, skipFrom !== null ? { reason: 'skip' } : undefined);
+    if (typeof data.skipsRemaining === 'number' && data.skipsRemaining <= 1) toast.info(data.skipsRemaining === 0 ? 'That was your last skip this hour.' : '1 skip left this hour.');
     // the user may have changed track while we waited for the URL
     if (usePlayer.getState().queue[usePlayer.getState().index]?.id !== song.id) return;
     loadedFor = song.id;
@@ -64,6 +67,12 @@ async function loadCurrent(): Promise<void> {
     if (usePlayer.getState().playing) await audio.play();
   } catch (e) {
     const err = toApiError(e);
+    if (err.code === 'SKIP_LIMIT_REACHED' && skipFrom !== null) {
+      // Refused: stay on the track that is already playing instead of going silent.
+      usePlayer.setState({ index: skipFrom, loading: false, skipFrom: null });
+      toast.info("You've used all your skips for this hour. Upgrade to Premium for unlimited skips.");
+      return;
+    }
     usePlayer.setState({ playing: false, loading: false });
     if (err.code === 'FORBIDDEN' || err.status === 403) toast.error('This track requires a Premium plan.');
     else if (err.status === 404) toast.error('This track is no longer available.');

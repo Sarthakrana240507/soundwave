@@ -72,4 +72,4 @@ sequenceDiagram
 * No formal security review, load testing or performance measurement has been done.
 * Real Firebase, Stripe, SMTP and FCM have never been exercised (no credentials in the development environment).
 * The Flutter app has not been run on a device; iOS has never been built.
-* Free-plan skip limits are defined in the plan model but not enforced.
+* Free-plan skip limits are enforced server-side only for requests marked as skips; a modified client can avoid the marker.

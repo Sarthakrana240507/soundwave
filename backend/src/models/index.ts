@@ -20,3 +20,4 @@ export { AuditLog } from './auditLog.model.js';
 export { SearchQuery } from './searchQuery.model.js';
 export { Job } from './job.model.js';
 export { Report } from './report.model.js';
+export { SkipLog } from './skipLog.model.js';

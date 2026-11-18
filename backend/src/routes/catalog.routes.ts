@@ -16,7 +16,7 @@ songsRouter.use(authenticate);
 songsRouter.get('/', validate({ query: v.songListQuery }), c.listSongs);
 songsRouter.post('/', requireRole('artist', 'admin'), uploadAudio, validate({ body: v.createSongBody }), songController.create, cleanupUploadOnError);
 songsRouter.get('/:id', idOnly, c.getSong);
-songsRouter.get('/:id/stream-url', idOnly, streamUrl);
+songsRouter.get('/:id/stream-url', validate({ params: v.idParams, query: v.streamUrlQuery }), streamUrl);
 songsRouter.get('/:id/share', idOnly, c.shareSong);
 songsRouter.patch('/:id', requireRole('artist', 'admin'), validate({ params: v.idParams, body: v.updateSongBody }), songController.update);
 songsRouter.delete('/:id', requireRole('artist', 'admin'), idOnly, songController.remove);

@@ -13,7 +13,10 @@ abstract class CatalogRepository {
   Future<bool> setArtistFollowed(String id, bool follow);
 
   /// Short-lived signed URL for streaming (authorised server-side; premium gating and moderation apply).
-  Future<Uri> streamUrl(String songId);
+  ///
+  /// [skip] marks a link requested because the user pressed Next: free plans have an hourly allowance, so the server may answer
+  /// 429 `SKIP_LIMIT_REACHED`.
+  Future<Uri> streamUrl(String songId, {bool skip = false});
 }
 
 abstract class DiscoveryRepository {

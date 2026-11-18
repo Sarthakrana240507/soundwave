@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { Song, User } from '../models/index.js';
 import { verifyAccessToken } from '../middlewares/auth.js';
 import { assertCanStream, parseRange, signStreamUrl, verifyStreamSignature } from '../services/stream.service.js';
+import { recordSkip } from '../services/skip.service.js';
 import { storage } from '../services/storage.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { AppError, notFound, unauthorized } from '../utils/errors.js';
@@ -35,7 +36,13 @@ async function loadStreamable(songId: string, userId: string) {
 export const streamUrl: RequestHandler = asyncHandler(async (req, res) => {
   const { id } = req.validated.params as z.infer<typeof idParams>;
   await loadStreamable(id, req.user!.id);
-  ok(res, signStreamUrl(id, req.user!.id));
+  const { reason } = (req.validated.query ?? {}) as { reason?: 'skip' };
+  let skips: { limit: number | null; remaining: number | null } | undefined;
+  if (reason === 'skip') {
+    const u = await User.findById(req.user!.id).select('plan').lean();
+    skips = await recordSkip(req.user!.id, u!.plan);
+  }
+  ok(res, { ...signStreamUrl(id, req.user!.id), ...(skips ? { skipsRemaining: skips.remaining, skipsPerHour: skips.limit } : {}) });
 });
 
 /** Accepts EITHER a Bearer access token OR a valid signed URL. Never an unauthenticated request. */

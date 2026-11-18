@@ -4717,7 +4717,13 @@
                 ":id",
                 "stream-url"
               ],
-              "query": [],
+              "query": [
+                {
+                  "key": "reason",
+                  "value": "skip",
+                  "disabled": true
+                }
+              ],
               "variable": [
                 {
                   "key": "id",

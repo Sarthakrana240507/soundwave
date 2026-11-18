@@ -129,12 +129,14 @@ class SoundWaveAudioHandler extends BaseAudioHandler with SeekHandler implements
 
   /* ------------------------- loading ------------------------- */
 
-  Future<Uri> _resolve(Song s) async {
+  Future<Uri> _resolve(Song s, {bool skip = false}) async {
     final path = await _local.localPath(s.id);
-    return path != null ? Uri.file(path) : _catalog.streamUrl(s.id);
+    return path != null ? Uri.file(path) : _catalog.streamUrl(s.id, skip: skip);
   }
 
-  Future<void> _loadCurrent({required bool autoplay}) async {
+  /// [skipFrom]: the queue index the user was on when they pressed Next. If the server refuses the skip (free-plan hourly
+  /// limit) we go back to it; the audio source was never replaced, so the previous track simply keeps playing.
+  Future<void> _loadCurrent({required bool autoplay, int? skipFrom}) async {
     final song = _q.current;
     final gen = ++_loadGeneration;
     await _finishListen(completed: false);
@@ -142,13 +144,14 @@ class SoundWaveAudioHandler extends BaseAudioHandler with SeekHandler implements
       await _player.stop();
       return _publish(media: true);
     }
+    final keptPosition = _position, keptDuration = _duration; // restored if a skip is refused
     _loading = true;
     _position = _resume;
     _duration = Duration(seconds: song.durationSec);
     _remints = 0;
     _publish(media: true);
     try {
-      final uri = await _resolve(song);
+      final uri = await _resolve(song, skip: skipFrom != null);
       if (gen != _loadGeneration) return; // user already skipped on
       final dur = uri.scheme == 'file' ? await _player.setFilePath(uri.toFilePath(), initialPosition: _resume) : await _player.setUrl(uri.toString(), initialPosition: _resume);
       if (gen != _loadGeneration) return;
@@ -160,9 +163,19 @@ class SoundWaveAudioHandler extends BaseAudioHandler with SeekHandler implements
       if (gen == _loadGeneration) await _remint();
     } catch (e) {
       if (gen != _loadGeneration) return;
+      final ex = AppException.from(e);
+      if (ex.code == 'SKIP_LIMIT_REACHED' && skipFrom != null) {
+        _q.jump(skipFrom);
+        _loading = false;
+        _resume = Duration.zero;
+        _position = keptPosition;
+        _duration = keptDuration;
+        _errors.add("You've used all your skips for this hour. Upgrade to Premium for unlimited skips.");
+        _publish(media: true);
+        return;
+      }
       _loading = false;
       await _player.pause();
-      final ex = AppException.from(e);
       _errors.add(ex.status == 403 ? 'This track requires a Premium plan.' : ex.status == 404 ? 'This track is no longer available.' : ex.message);
       _publish();
     }
@@ -291,8 +304,9 @@ class SoundWaveAudioHandler extends BaseAudioHandler with SeekHandler implements
   @override
   Future<void> next() async {
     if (_q.isEmpty) return;
+    final from = _q.index;
     _q.next(auto: false);
-    await _loadCurrent(autoplay: true);
+    await _loadCurrent(autoplay: true, skipFrom: from);
   }
 
   @override

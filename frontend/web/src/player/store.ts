@@ -21,6 +21,8 @@ interface PlayerState {
   queueOpen: boolean;
   /** bumped to tell the engine to (re)load the current track even if the index is unchanged */
   loadToken: number;
+  /** Set when the user pressed Next: the index to return to if the server refuses the skip (free-plan hourly limit). */
+  skipFrom: number | null;
   seekTo: number | null;
   /** position to resume at when the current track loads (restoration / "continue listening") */
   resumeAt: number;
@@ -83,6 +85,7 @@ export const usePlayer = create<PlayerState & PlayerActions>((set, get) => ({
   fullOpen: false,
   queueOpen: false,
   loadToken: 0,
+  skipFrom: null,
   seekTo: null,
   resumeAt: saved?.position ?? 0,
 
@@ -108,10 +111,10 @@ export const usePlayer = create<PlayerState & PlayerActions>((set, get) => ({
     if (auto && s.repeat === 'one') return set({ seekTo: 0, playing: true, loadToken: s.loadToken + 1, resumeAt: 0 });
     const last = s.index >= s.queue.length - 1;
     if (last) {
-      if (s.repeat === 'all' || !auto) return set({ index: 0, position: 0, resumeAt: 0, playing: s.repeat === 'all' || s.playing, loadToken: s.loadToken + 1, duration: s.queue[0]!.durationSec });
+      if (s.repeat === 'all' || !auto) return set({ skipFrom: auto ? null : s.index, index: 0, position: 0, resumeAt: 0, playing: s.repeat === 'all' || s.playing, loadToken: s.loadToken + 1, duration: s.queue[0]!.durationSec });
       return set({ playing: false, position: 0, seekTo: 0 });
     }
-    set({ index: s.index + 1, position: 0, resumeAt: 0, playing: true, loadToken: s.loadToken + 1, duration: s.queue[s.index + 1]!.durationSec });
+    set({ skipFrom: auto ? null : s.index, index: s.index + 1, position: 0, resumeAt: 0, playing: true, loadToken: s.loadToken + 1, duration: s.queue[s.index + 1]!.durationSec });
   },
   prev: () => {
     const s = get();

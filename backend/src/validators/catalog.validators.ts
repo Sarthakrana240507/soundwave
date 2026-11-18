@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 export const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
+// `reason=skip` marks a stream link requested because the user pressed Next/skip; free plans have an hourly allowance.
+export const streamUrlQuery = z.object({ reason: z.enum(['skip']).optional() });
 export const idParams = z.object({ id: objectId });
 
 const limit = z.coerce.number().int().min(1).max(50).default(20);

@@ -38,7 +38,8 @@ class CatalogRepositoryImpl implements CatalogRepository {
   }
 
   @override
-  Future<Uri> streamUrl(String songId) async => Uri.parse(((await _api.get<Json>('/songs/$songId/stream-url')).data)['url'] as String);
+  Future<Uri> streamUrl(String songId, {bool skip = false}) async =>
+      Uri.parse(((await _api.get<Json>('/songs/$songId/stream-url', query: {'reason': skip ? 'skip' : null})).data)['url'] as String);
 }
 
 class DiscoveryRepositoryImpl implements DiscoveryRepository {

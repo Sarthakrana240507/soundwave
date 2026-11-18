@@ -3131,6 +3131,17 @@
               "type": "string",
               "pattern": "^[a-f\\d]{24}$"
             }
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "skip"
+              ]
+            }
           }
         ],
         "responses": {

@@ -50,7 +50,7 @@ Ordered by what I would do first.
 7. **Forgot-password timing.** The response is identical for existing and unknown emails, but the work done differs slightly, so a patient attacker could measure a difference. Low risk behind the rate limit.
 8. **Account suspension is not instantaneous for an already-connected socket or an unexpired 15-minute access token.** New requests after the token expires, and every socket (re)connect, re-check the database.
 9. **Mobile.** The Android release build is signed with the debug key until you add a keystore; tokens are stored in the platform keystore (`flutter_secure_storage`), but there is no root/jailbreak detection or certificate pinning. Cleartext HTTP is allowed only in the debug manifest. Nothing here has been run on a device.
-10. **Free-plan skip limits are defined but not enforced** (an entitlement gap, not a vulnerability).
+10. **Skip limits rely on client honesty.** The server enforces 6 skips/hour for free plans, but only for stream-link requests marked `reason=skip`; a modified client can omit the marker. Choosing a specific song is deliberately unlimited, so this is a product limit, not a security boundary.
 11. **Real integrations are untested** against Firebase, Stripe and FCM: a mistake in an assumption about their behaviour would not have been caught.
 
 ## What to do before launch
