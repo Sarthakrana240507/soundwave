@@ -8,7 +8,7 @@ frontend/mobile/    Flutter app (Clean Architecture + BLoC) — in progress, see
 frontend/web/       React + TS + Vite listener web app
 frontend/admin/     React + TS admin / artist studio
 database/ docs/ docker/ postman/ .github/   supporting assets
-legacy/             Archived JS prototype (reference only; see git history `f86bb0c`)
+legacy/             Archived JS prototype (reference only; see git tag `legacy-baseline`)
 ```
 
 ## Build status (verified, not aspirational)
