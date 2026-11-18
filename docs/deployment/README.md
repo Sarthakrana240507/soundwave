@@ -10,7 +10,7 @@ This guide takes you from a clean server to a running stack, and says plainly wh
 | Web and admin production builds with the Dockerfile's inputs; the test-only login helper is absent from the bundles | **Run and checked** |
 | `docker/docker-compose.yml` parses; every variable it uses is documented; only web and admin ports are published | **Checked statically** |
 | The three Docker images, the nginx `/api` proxy and SPA fallback, the API container (starts against a real MongoDB, `/health/ready`, non-root, exits 0 on SIGTERM), and the Compose file (valid with a full environment, refuses an empty one) | **Run in CI on every push** (GitHub Actions, all jobs green on the first full run) |
-| A full `docker compose up` of the whole stack (MongoDB with auth + Redis with password + API + web + admin together) | **Not run end to end.** Each piece is verified separately; the combination, including the authenticated MongoDB URI, has not been started |
+| A full `docker compose up` of the whole stack (MongoDB with auth, Redis with a password, API, web and admin together): ready through the web proxy with MongoDB and Redis both connected, admin reaches the same API, MongoDB/Redis/API ports not exposed to the host, and the API recovers after a restart | **Run in CI on every push** (it found and fixed a real start-up crash) |
 | Real Firebase sign-in, Stripe checkout and webhooks, SMTP, push (FCM), APNs | **Not verified**: they need your credentials. The code paths exist and report "not configured" instead of faking success |
 | Android release build and signing, iOS build | **Not done** (see "Mobile apps") |
 
