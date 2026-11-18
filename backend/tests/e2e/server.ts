@@ -70,7 +70,43 @@ root.use(createApp());
 
 const server = createServer(root);
 await attachSocket(server);
-server.listen(Number(process.env.PORT), () => console.log(`E2E backend ready on :${process.env.PORT}`));
+server.listen(Number(process.env.PORT), () => {
+  console.log(`E2E backend ready on :${process.env.PORT}`);
+  if (process.env.DEMO === '1') void seedDemoAccounts();
+});
+
+/** `npm run demo`: ready-made, already-verified accounts so the apps can be tried with no Firebase and no MongoDB install. */
+async function seedDemoAccounts() {
+  const PASSWORD = 'Demo-pass-123!';
+  const base = `http://127.0.0.1:${process.env.PORT}/api/v1`;
+  const accounts: { email: string; name: string; plan?: string; role?: 'admin' | 'artist' }[] = [
+    { email: 'listener@demo.test', name: 'Demo Listener' },
+    { email: 'premium@demo.test', name: 'Demo Premium', plan: 'premium' },
+    { email: 'artist@demo.test', name: 'Demo Artist', role: 'artist' },
+    { email: 'admin@demo.test', name: 'Demo Admin', plan: 'premium', role: 'admin' },
+  ];
+  for (const a of accounts) {
+    const r = await fetch(`${base}/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: a.email, password: PASSWORD, displayName: a.name }) });
+    if (r.status !== 201) { console.error(`demo: could not create ${a.email} (HTTP ${r.status})`); continue; }
+    idp.markVerified(a.email);
+    if (a.plan) await User.updateOne({ email: a.email }, { plan: a.plan });
+    if (a.role === 'admin') await User.updateOne({ email: a.email }, { role: 'admin' });
+    if (a.role === 'artist') {
+      const artist = await Artist.create({ name: a.name, slug: 'demo-artist', ownerUserId: (await User.findOne({ email: a.email }))?._id, status: 'approved' });
+      await User.updateOne({ email: a.email }, { role: 'artist', artistId: artist._id });
+    }
+  }
+  console.log(`
+  ┌─ SoundWave DEMO ─ in-memory data, fake sign-in; everything resets when you stop this process ─────────────┐
+  │  Accounts (password for all: ${PASSWORD})
+  │    listener@demo.test   free listener          premium@demo.test  premium listener (downloads, rooms)
+  │    artist@demo.test     artist studio           admin@demo.test    admin studio
+  │  Web app    cd frontend/web   && VITE_E2E=true npm run dev      → http://localhost:5173
+  │  Admin app  cd frontend/admin && VITE_E2E=true npm run dev      → http://localhost:5174
+  │  Mobile     flutter run --dart-define=SW_E2E=true --dart-define=API_BASE_URL=http://<this-machine>:${process.env.PORT}
+  └────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+`);
+}
 const stop = async () => { server.close(); await mongoose.disconnect(); await mongod.stop(); process.exit(0); };
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);

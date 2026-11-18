@@ -42,6 +42,19 @@ legacy/             Archived JS prototype (reference only; see git history `f86b
 * [Deployment guide](docs/deployment/README.md): environment, Docker, Stripe, Firebase, backups, hardening checklist
 * API reference: `docs/api/openapi.json` (OpenAPI 3.1) and `postman/SoundWave.postman_collection.json`, generated from the code
 
+## Try it in two minutes (no MongoDB, no Firebase)
+
+Demo mode runs the **real** API on an in-memory database with a fake sign-in and the seeded catalogue. Everything resets when you stop it.
+
+```bash
+cd backend && npm install && npm run demo            # terminal 1: prints the demo accounts
+cd frontend/web && npm install && VITE_E2E=true npm run dev        # terminal 2: http://localhost:5173
+# admin studio:  cd frontend/admin && npm install && VITE_E2E=true npm run dev   → http://localhost:5174
+# phone/emulator: flutter run --dart-define=SW_E2E=true --dart-define=API_BASE_URL=http://<your-computer>:4000
+```
+
+Sign in with `listener@demo.test`, `premium@demo.test`, `artist@demo.test` or `admin@demo.test`, password `Demo-pass-123!`. Demo mode is **for trying the app only**: it lives in `backend/tests/`, is not included in the Docker image, and its fake sign-in must never be exposed to a network.
+
 ## Backend quickstart
 
 ```bash

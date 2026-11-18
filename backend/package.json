@@ -19,7 +19,8 @@
     "seed": "tsx src/scripts/seed.ts",
     "docs:gen": "tsx src/scripts/gen-docs.ts",
     "make-admin": "tsx src/scripts/make-admin.ts",
-    "perf": "tsx tests/perf/perf.ts"
+    "perf": "tsx tests/perf/perf.ts",
+    "demo": "DEMO=1 tsx tests/e2e/server.ts"
   },
   "dependencies": {
     "@socket.io/redis-adapter": "^8.3.0",
