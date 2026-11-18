@@ -196,3 +196,60 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/api/v1/health/live && break; sleep 2; done
           curl -fsS http://127.0.0.1:8080/api/v1/health/live | grep -q '"status":"ok"'
           curl -sI http://127.0.0.1:8080/ | grep -qi "x-content-type-options: nosniff"
+
+  compose-stack:
+    name: Whole stack with docker compose
+    runs-on: ubuntu-latest
+    needs: [docker]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start MongoDB (with auth) + Redis (with password) + API + web + admin together
+        run: |
+          cat > docker/.env <<'EOF2'
+          PUBLIC_WEB_URL=http://localhost:8080
+          PUBLIC_ADMIN_URL=http://localhost:8081
+          MONGO_PASSWORD=ci-mongo-password-0123456789
+          REDIS_PASSWORD=ci-redis-password-0123456789
+          JWT_ACCESS_SECRET=ci-jwt-secret-ci-jwt-secret-ci-jwt-secret
+          STREAM_URL_SECRET=ci-stream-secret-ci-stream-secret-ci-stream
+          FIREBASE_SERVICE_ACCOUNT_BASE64=e30=
+          VITE_FIREBASE_API_KEY=ci
+          VITE_FIREBASE_AUTH_DOMAIN=ci.example.test
+          VITE_FIREBASE_PROJECT_ID=ci
+          VITE_FIREBASE_APP_ID=ci
+          EOF2
+          docker compose -f docker/docker-compose.yml --env-file docker/.env up -d --build
+      - name: The API becomes ready through the web proxy, with MongoDB and Redis both authenticated and connected
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:8080/api/v1/health/ready > ready.json 2>/dev/null && break
+            sleep 3
+          done
+          cat ready.json; echo
+          grep -q '"mongo":true' ready.json
+          grep -q '"redis":true' ready.json
+      - name: The admin app reaches the same API, and both apps serve their pages
+        run: |
+          curl -fsS http://localhost:8081/api/v1/health/ready | grep -q '"status":"ready"'
+          curl -fsS http://localhost:8080/ | grep -qi '<div id="root"'
+          curl -fsS http://localhost:8081/ | grep -qi '<div id="root"'
+          curl -fsS http://localhost:8080/some/client/route | grep -qi '<div id="root"'
+      - name: Only web and admin are published; MongoDB, Redis and the API are not reachable from the host
+        run: |
+          for p in 27017 6379 4000; do
+            if (exec 3<>/dev/tcp/127.0.0.1/$p) 2>/dev/null; then echo "::error::port $p is exposed"; exit 1; fi
+          done
+      - name: The stack still answers after the API container restarts (graceful shutdown, reconnect to both stores)
+        run: |
+          docker compose -f docker/docker-compose.yml --env-file docker/.env restart api
+          for i in $(seq 1 40); do
+            curl -fsS http://localhost:8080/api/v1/health/ready | grep -q '"redis":true' && exit 0
+            sleep 3
+          done
+          exit 1
+      - name: Logs (on failure)
+        if: failure()
+        run: docker compose -f docker/docker-compose.yml --env-file docker/.env logs --no-color --tail=80
+      - name: Tear down
+        if: always()
+        run: docker compose -f docker/docker-compose.yml --env-file docker/.env down -v
