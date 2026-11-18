@@ -43,7 +43,15 @@ export async function attachSocket(httpServer: HttpServer) {
   // Horizontal scaling: with Redis, rooms/broadcasts span instances. Without it, a single instance is assumed.
   const redis = getRedis();
   if (redis) {
-    io.adapter(createAdapter(redis.duplicate(), redis.duplicate()));
+    // The shared client refuses to queue commands while disconnected (so ordinary requests fail fast). The adapter's own connections
+    // must NOT: they subscribe the instant they are created, before the TCP connection exists, and without a queue that
+    // subscription fails silently and rooms stop crossing instances. Queue for these two, and log (not crash) on errors.
+    const adapterClient = () => {
+      const c = redis.duplicate({ enableOfflineQueue: true, maxRetriesPerRequest: null });
+      c.on('error', (err) => logger.warn({ err: err.message }, 'Socket.IO adapter Redis error'));
+      return c;
+    };
+    io.adapter(createAdapter(adapterClient(), adapterClient()));
     logger.info('Socket.IO using Redis adapter');
   }
 
