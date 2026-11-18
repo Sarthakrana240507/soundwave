@@ -8,7 +8,7 @@
 # The VITE_* values are compiled into the JavaScript and are PUBLIC (Firebase web config is a public identifier). Never pass a
 # secret as a build arg. VITE_E2E is deliberately not exposed, so the test-only identity provider cannot reach a real build.
 #
-# NOTE: written and reviewed, but not built in the environment this project was developed in (no Docker available there).
+# Verified in CI: both apps build, and the nginx image serves the SPA fallback and proxies /api to the API (.github/workflows/ci.yml).
 
 ARG APP=web
 

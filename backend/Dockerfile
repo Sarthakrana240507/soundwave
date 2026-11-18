@@ -5,7 +5,7 @@
 #
 #   docker build -t soundwave-api ./backend
 #
-# NOTE: written and reviewed, but not built in the environment this project was developed in (no Docker available there).
+# Verified in CI (see .github/workflows/ci.yml): the image builds, starts in production against a real MongoDB, reports ready, runs as non-root and exits 0 on SIGTERM.
 
 FROM node:24-alpine AS build
 WORKDIR /app
