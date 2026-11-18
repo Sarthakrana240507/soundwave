@@ -34,7 +34,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - name: Tests (in-memory MongoDB; no external services)
+      - name: Install Redis (one test runs the rate limiter against a real redis-server; it skips if absent)
+        run: sudo apt-get update && sudo apt-get install -y redis-server
+      - name: Tests (in-memory MongoDB; a throwaway redis-server)
         run: npm test
       - run: npm run build
       - name: API docs are up to date

@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
 import { env } from '../config/env.js';
 import { authController as c } from '../controllers/auth.controller.js';
+import { makeLimiter } from '../middlewares/rateLimit.js';
 import { authenticate } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import * as v from '../validators/auth.validators.js';
@@ -9,13 +9,7 @@ import * as v from '../validators/auth.validators.js';
 export const authRouter = Router();
 
 // Brute-force / enumeration / email-bombing protection on unauthenticated endpoints.
-const strict = rateLimit({
-  windowMs: 15 * 60_000,
-  limit: env.NODE_ENV === 'test' ? 10_000 : 20,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many attempts, try again later' } },
-});
+const strict = makeLimiter({ name: 'auth', windowMs: 15 * 60_000, limit: env.NODE_ENV === 'test' ? 10_000 : 20, message: 'Too many attempts, try again later' });
 
 authRouter.post('/register', strict, validate({ body: v.registerBody }), c.register);
 authRouter.post('/login', strict, validate({ body: v.idTokenBody }), c.login);

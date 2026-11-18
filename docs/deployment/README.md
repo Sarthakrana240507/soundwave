@@ -98,7 +98,7 @@ Back up the `media` volume too, and **test a restore** before you rely on it.
 
 **Logs.** Structured JSON on stdout (`docker compose logs -f api`). Every response carries `X-Request-Id`; include it when reporting a problem. Authorization headers and cookies are redacted from logs.
 
-**Scaling out.** Run more `api` replicas behind nginx's upstream. Redis is already used for the Socket.IO adapter, so listening rooms work across instances. **HTTP rate limits are counted per API instance** (in memory), so N replicas allow roughly N× the configured rate; a Redis-backed limiter is not implemented. **Uploaded audio is on local disk**: with more than one API node you need a shared volume or object storage. S3/Cloudinary storage drivers are **not implemented**.
+**Scaling out.** Run more `api` replicas behind nginx's upstream. Redis is already used for the Socket.IO adapter, so listening rooms work across instances. HTTP rate limits are **shared across replicas through Redis** (and fall back to per-instance memory if `REDIS_URL` is unset; they fail open if Redis is unreachable, so an outage never takes the API down). **Uploaded audio is on local disk**: with more than one API node you need a shared volume or object storage. S3/Cloudinary storage drivers are **not implemented**.
 
 ## 6. Hardening checklist before real users
 
