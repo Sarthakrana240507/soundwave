@@ -72,12 +72,13 @@ describe.skipIf(!hasRedis)('rate limiting backed by Redis', () => {
     expect((await ping(after, '192.0.2.9')).status).toBe(429);
   });
 
-  it('if Redis goes down the API keeps serving (fail-open) rather than failing every request', async () => {
-    const app = createApp({ rateLimitPerMinute: 1 });
+  it('if Redis goes down mid-run the API keeps serving and keeps limiting, per instance (degrades, never opens up or fails)', async () => {
+    const app = createApp({ rateLimitPerMinute: 2 });
+    expect((await ping(app, '192.0.2.50')).status).toBe(200); // creates the shared store while Redis is up
     stopRedis();
     await new Promise((r) => setTimeout(r, 300));
     const codes = [];
-    for (let i = 0; i < 4; i++) codes.push((await ping(app, '192.0.2.50')).status);
-    expect(codes).toEqual([200, 200, 200, 200]);
+    for (let i = 0; i < 4; i++) codes.push((await ping(app, '192.0.2.51')).status);
+    expect(codes).toEqual([200, 200, 429, 429]); // requests are answered, and the limit still holds in memory
   });
 });
