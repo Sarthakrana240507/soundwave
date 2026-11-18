@@ -12,7 +12,7 @@
 
 ARG APP=web
 
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 ARG APP
 ARG VITE_API_URL
 ARG VITE_FIREBASE_API_KEY
