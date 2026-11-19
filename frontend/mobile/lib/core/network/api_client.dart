@@ -102,3 +102,13 @@ class ApiClient {
 
   static Map<String, dynamic>? _clean(Map<String, dynamic>? q) => q == null ? null : {for (final e in q.entries) if (e.value != null) e.key: e.value};
 }
+
+/// Signed stream/download links come back as absolute URLs built from the SERVER's idea of its own public address. If that address
+/// is wrong or unreachable from this device (a dev server saying "localhost" to an emulator, a proxy, a mis-set API_BASE_URL), the
+/// link fails even though the API itself works. The signature covers the path and query, not the host, so we aim the link at the
+/// API address this app is configured with.
+Uri rebaseToApi(Uri link, {Uri? api}) {
+  final base = api ?? Uri.parse(Env.apiBaseUrl);
+  // Built explicitly: Uri.replace(port: null) means "keep the old port", which would carry the server's internal port over.
+  return Uri(scheme: base.scheme, host: base.host, port: base.hasPort ? base.port : null, path: link.path, query: link.hasQuery ? link.query : null);
+}

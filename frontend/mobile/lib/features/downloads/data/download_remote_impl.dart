@@ -19,7 +19,7 @@ class DownloadRemoteImpl implements DownloadRemote {
         AuthorizedDownload(
           downloadId: (i as _Json)['downloadId'] as String,
           songId: i['songId'] as String,
-          url: Uri.parse(i['url'] as String),
+          url: rebaseToApi(Uri.parse(i['url'] as String)),
           urlExpiresAt: DateTime.parse(i['urlExpiresAt'] as String),
           licenseExpiresAt: DateTime.parse(i['licenseExpiresAt'] as String),
           sizeBytes: (i['sizeBytes'] as num?)?.toInt(),
