@@ -90,6 +90,8 @@ class _SoundWaveAppState extends State<SoundWaveApp> {
         child: BlocListener<AuthBloc, AuthState>(
           listenWhen: (a, b) => a.status != b.status || a.user?.id != b.user?.id,
           listener: (context, s) {
+            // A message addressed to the previous account ("Offline downloads are a Premium feature", errors) must not greet the next one.
+            _messenger.currentState?.clearSnackBars();
             if (s.status == AuthStatus.authenticated) {
               context.read<LikedCubit>().load();
               context.read<PlaylistsCubit>().load();
