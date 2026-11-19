@@ -22,3 +22,6 @@ backend
 *.key
 *.log
 .DS_Store
+
+secrets
+*-firebase-adminsdk-*.json

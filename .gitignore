@@ -19,3 +19,7 @@ uploads/
 
 # perf harness scratch data
 .perf-storage/
+
+# local secrets folder and downloaded Firebase service-account keys (never commit)
+secrets/
+*-firebase-adminsdk-*.json
