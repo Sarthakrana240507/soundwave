@@ -46,11 +46,10 @@ class _SoundWaveAppState extends State<SoundWaveApp> {
   }
 
   /// If the user turned push on earlier, make sure this install's token is still registered for the account that just signed in.
-  Future<void> _resumePush() async {
+  Future<void> _resumePush(NotificationsCubit notifications) async {
     final push = getIt<PushService>();
     if (!push.available) return;
-    final notifications = context.read<NotificationsCubit>();
-    _wirePush(notifications);
+    _wirePush(notifications); // the cubit is passed in: this State sits ABOVE the providers, so it cannot look them up itself
     try {
       if ((await SharedPreferences.getInstance()).getBool('push.enabled') ?? false) await push.enable();
       final launch = await push.launchRoute();
@@ -98,7 +97,7 @@ class _SoundWaveAppState extends State<SoundWaveApp> {
               context.read<HomeCubit>().load();
               _bindDownloads(s.user?.id);
               context.read<NotificationsCubit>().startPolling();
-              _resumePush();
+              _resumePush(context.read<NotificationsCubit>());
             } else if (s.status == AuthStatus.unauthenticated) {
               context.read<LikedCubit>().clear();
               _bindDownloads(null);

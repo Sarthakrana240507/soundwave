@@ -23,3 +23,6 @@ uploads/
 # local secrets folder and downloaded Firebase service-account keys (never commit)
 secrets/
 *-firebase-adminsdk-*.json
+
+# local Flutter build-time Firebase settings (public identifiers, but per-environment)
+frontend/mobile/firebase.defines.json
