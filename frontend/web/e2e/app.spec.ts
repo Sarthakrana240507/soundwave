@@ -51,7 +51,7 @@ test.describe('account lifecycle', () => {
     // access token is in memory only
     expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /token|jwt|auth/i.test(k)))).toEqual([]);
 
-    await page.getByRole('button', { name: 'Account menu' }).click();
+    await page.getByRole('button', { name: /account menu/i }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.goto('/library');
@@ -117,7 +117,7 @@ test.describe('listening', () => {
 test.describe('library and playlists', () => {
   test('like a song, create a playlist, add to it, and see it persist across reload', async ({ page, request }) => {
     await loginViaUi(page, await createVerifiedUser(request));
-    const first = page.getByRole('row').first();
+    const first = page.getByRole('listitem').first();
     const title = (await first.locator('p.font-medium').first().textContent())!.replace(/PREMIUM|E$/g, '').trim();
     await first.hover();
     await first.getByRole('button', { name: 'Save to liked songs' }).click();
@@ -130,14 +130,14 @@ test.describe('library and playlists', () => {
     await expect(page.getByText(/Added 1 song/)).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole('row').first().getByRole('button', { name: 'Remove from liked songs' })).toBeVisible();
+    await expect(page.getByRole('listitem').first().getByRole('button', { name: 'Remove from liked songs' })).toBeVisible();
     await page.goto('/library');
     await page.getByRole('link', { name: /Road Trip/ }).click();
     await expect(page.getByRole('heading', { name: 'Road Trip' })).toBeVisible();
-    await expect(page.getByRole('table', { name: 'Tracks' })).toContainText(title.slice(0, 5));
+    await expect(page.getByRole('list', { name: 'Tracks' })).toContainText(title.slice(0, 5));
     await page.goto('/library');
     await page.getByRole('tab', { name: /Liked Songs/ }).click();
-    await expect(page.getByRole('table', { name: 'Songs' })).toContainText(title.slice(0, 5));
+    await expect(page.getByRole('list', { name: 'Songs' })).toContainText(title.slice(0, 5));
   });
 
   test('playlist edits: rename, make public, reorder, remove, delete', async ({ page, request }) => {
@@ -170,10 +170,10 @@ test.describe('search', () => {
     await loginViaUi(page, await createVerifiedUser(request));
     await page.getByRole('link', { name: 'Search' }).first().click();
     await page.getByRole('searchbox', { name: 'Search' }).fill('kettle');
-    await expect(page.getByRole('table', { name: 'Songs' })).toContainText('Kettle');
+    await expect(page.getByRole('list', { name: 'Songs' })).toContainText('Kettle');
 
     await page.getByRole('searchbox', { name: 'Search' }).fill('Carrer'); // typo for "Carrier"
-    await expect(page.getByRole('table', { name: 'Songs' })).toContainText('Carrier');
+    await expect(page.getByRole('list', { name: 'Songs' })).toContainText('Carrier');
     await page.getByRole('searchbox', { name: 'Search' }).fill('zzzzqq');
     await expect(page.getByText(/No results for/)).toBeVisible();
 

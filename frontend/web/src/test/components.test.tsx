@@ -81,7 +81,7 @@ describe('SongRow', () => {
   const row = () => wrap(<SongRow song={song} index={1} context={[song]} contextIndex={0} source="test" />);
   it('plays the song in its context when the play button is pressed', async () => {
     row();
-    await userEvent.click(screen.getByRole('button', { name: 'Play Pulse' }));
+    await userEvent.click(screen.getByRole('button', { name: /Play Pulse/ }));
     expect(usePlayer.getState()).toMatchObject({ playing: true, source: 'test' });
     expect(usePlayer.getState().queue[0]!.id).toBe('song-1');
   });

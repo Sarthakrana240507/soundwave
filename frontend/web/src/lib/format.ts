@@ -22,3 +22,15 @@ export const gradientFor = (seed: string) => {
   for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return `linear-gradient(135deg, hsl(${h % 360} 70% 45%), hsl(${(h + 60) % 360} 70% 35%))`;
 };
+
+/** Black or white, whichever reads better on a `#rrggbb` background (WCAG relative luminance). Falls back to white. */
+export const readableOn = (hex: string): string => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return '#ffffff';
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(m[1]!.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (lum + 0.05) >= (lum + 0.05) / 0.05 ? '#ffffff' : '#111111';
+};

@@ -7,9 +7,9 @@ What is tested, how to run it, and what is deliberately **not** covered.
 | Suite | Command | What it needs | Count at last run |
 |---|---|---|---|
 | Backend (unit + integration) | `cd backend && npm test` | nothing: uses an in-memory MongoDB | 244 |
-| Web unit/component | `cd frontend/web && npm test` | nothing | 40 |
+| Web unit/component | `cd frontend/web && npm test` | nothing | 42 |
 | Admin unit/component | `cd frontend/admin && npm test` | nothing | 16 |
-| Web browser E2E | `cd frontend/web && npm run e2e` | Chromium (`npx playwright install chromium`) | 12 |
+| Web browser E2E (incl. axe accessibility audit) | `cd frontend/web && npm run e2e` | Chromium (`npx playwright install chromium`) | 16 |
 | Admin browser E2E | `cd frontend/admin && npm run e2e` | Chromium | 9 |
 | Flutter unit/BLoC/widget | `cd frontend/mobile && flutter test` | Flutter SDK | 301 (+2 skipped) |
 | Flutter live contract | see below | a running test backend | 2 |
@@ -40,4 +40,4 @@ cd frontend/mobile && SW_LIVE_API=http://localhost:4010 flutter test test/live  
 * **Firebase is now tested live** (`cd backend && npx tsx tests/e2e/firebase-live.ts`, needs your own service-account key in `backend/.env`): register, verified-email enforcement, real ID-token login, sessions, refresh rotation, password-reset link generation and account deletion against a real project, using a throwaway user that is removed afterwards. A **real-browser** version also passes (`cd frontend/web && npx playwright test -c playwright.live.config.ts`): the web app is driven through the genuine Firebase sign-up and sign-in screens against the same project. Both are manual (they need your credentials), so they are not part of CI. **Still untested against the real service:** Google sign-in, Stripe, SMTP and FCM push.
 * **Remaining third parties are untested**: Stripe, SMTP, FCM. Their adapters are tested against fakes of the *contract*; a mistake in the contract itself would not be caught.
 * **Load testing is limited** to the single-machine harness in [performance.md](performance.md): one API process, in-memory MongoDB, no network. There is no soak test, no real-time (WebSocket) load test, and no capacity planning. Security work is a developer review ([docs/security](../security/README.md)), **not** a penetration test, and `npm audit` is not yet a CI gate. Search and recommendation quality is tested for correctness on small fixtures, not for relevance on real listening data.
-* **Accessibility** is checked structurally (labelled controls, tooltips and semantics on the Flutter widgets; an unlabelled-button gate in the Flutter-web suite) but not with a screen reader or automated WCAG tooling.
+* **Accessibility:** the web app is audited with axe-core (WCAG 2.0/2.1 A and AA rules) on the main public and signed-in screens in light and dark themes (`frontend/web/e2e/a11y.spec.ts`), and it is clean. That audit found and fixed real problems (list/row semantics, link and button names that did not contain their visible text, genre tiles with insufficient text contrast). Automated rules catch only a fraction of issues: there has been **no screen-reader pass, no keyboard-only walkthrough, and the admin app is not audited yet**. On Flutter: labelled controls, tooltips and semantics on the widgets, and an unlabelled-button gate in the Flutter-web suite, but no screen-reader testing.

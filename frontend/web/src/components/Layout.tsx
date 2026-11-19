@@ -12,6 +12,7 @@ import { resetPlayback } from '@/player/engine';
 import { usePlayer } from '@/player/store';
 import { Icon, type IconName } from './icons';
 import { Avatar, IconButton, Toaster } from './ui';
+import { initials } from '@/lib/format';
 
 const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Home', icon: 'home' },
@@ -47,7 +48,7 @@ function UserMenu() {
   const item = 'block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-surface2';
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Account menu" className="rounded-full ring-offset-2 ring-offset-bg hover:ring-2 hover:ring-line"><Avatar name={user.displayName} src={user.avatarUrl} size={36} /></button>
+      <button onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={`${initials(user.displayName)} account menu`} className="rounded-full ring-offset-2 ring-offset-bg hover:ring-2 hover:ring-line"><Avatar name={user.displayName} src={user.avatarUrl} size={36} /></button>
       {open && (
         <div role="menu" className="glass absolute right-0 z-40 mt-2 w-56 rounded-xl border border-line p-1 shadow-2xl" onClick={() => setOpen(false)}>
           <div className="px-3 py-2"><p className="truncate font-semibold">{user.displayName}</p><p className="truncate text-xs text-muted">{user.email}</p></div>

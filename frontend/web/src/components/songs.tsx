@@ -97,9 +97,9 @@ export function SongRow({ song, index, context, contextIndex, source, showArtwor
   const [picker, setPicker] = useState(false);
   const activate = () => (active ? togglePlay() : playQueue(context, contextIndex, source));
   return (
-    <div role="row" aria-current={active || undefined} onDoubleClick={() => playQueue(context, contextIndex, source)}
+    <div role="listitem" aria-current={active || undefined} onDoubleClick={() => playQueue(context, contextIndex, source)}
       className={cn('group grid grid-cols-[2rem_1fr_auto] items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-surface2 md:grid-cols-[2rem_1fr_minmax(0,1fr)_auto]', active && 'bg-surface2')}>
-      <button onClick={activate} aria-label={`${active && playing ? 'Pause' : 'Play'} ${song.title}`} className="grid size-8 place-items-center rounded-full text-muted group-hover:text-ink">
+      <button onClick={activate} aria-label={`${index && !(active && playing) ? `${index}, ` : ''}${active && playing ? 'Pause' : 'Play'} ${song.title}`} className="grid size-8 place-items-center rounded-full text-muted group-hover:text-ink">
         {active && playing ? <Icon name="pause" size={16} /> : <span className="text-sm tabular-nums group-hover:hidden">{index ?? ''}</span>}
         <span className={cn('hidden group-hover:block', active && playing && '!hidden')}><Icon name="play" size={16} /></span>
         {!index && !(active && playing) && <span className="group-hover:hidden"><Icon name="play" size={16} /></span>}
@@ -125,7 +125,7 @@ export function SongRow({ song, index, context, contextIndex, source, showArtwor
 
 export function SongList({ songs, source, numbered = false, showArtwork = true }: { songs: Song[]; source: string; numbered?: boolean; showArtwork?: boolean }) {
   return (
-    <div role="table" aria-label="Songs" className="space-y-0.5">
+    <div role="list" aria-label="Songs" className="space-y-0.5">
       {songs.map((s, i) => <SongRow key={`${s.id}-${i}`} song={s} index={numbered ? i + 1 : undefined} context={songs} contextIndex={i} source={source} showArtwork={showArtwork} />)}
     </div>
   );

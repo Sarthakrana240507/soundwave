@@ -42,7 +42,7 @@ function Recommended() {
   return (
     <Section title="Recommended for you" action={q.data && <span className="text-xs text-muted">{q.data.strategy === 'cold_start_popular' ? 'Popular picks — listen more to personalise' : 'Based on your listening'}</span>}>
       <QueryBoundary q={q} skeleton={<ListSkeleton />} isEmpty={(d) => d.items.length === 0} empty={<EmptyState title="No recommendations yet" body="Play a few songs and we'll tailor this list." />}>
-        {(d) => { const songs = d.items.map((i) => i.song); return <div>{d.items.slice(0, 8).map((r, i) => <SongRow key={r.song.id} song={r.song} context={songs} contextIndex={i} source="recommendation" trailing={<span className="mr-2 hidden max-w-48 truncate text-xs text-muted lg:block" title={r.reasons.join(' · ')}>{r.reasons[0]}</span>} />)}</div>; }}
+        {(d) => { const songs = d.items.map((i) => i.song); return <div role="list" aria-label="Recommended songs">{d.items.slice(0, 8).map((r, i) => <SongRow key={r.song.id} song={r.song} context={songs} contextIndex={i} source="recommendation" trailing={<span className="mr-2 hidden max-w-48 truncate text-xs text-muted lg:block" title={r.reasons.join(' · ')}>{r.reasons[0]}</span>} />)}</div>; }}
       </QueryBoundary>
     </Section>
   );
@@ -53,7 +53,7 @@ function Charts() {
   return (
     <Section title="Top charts">
       <QueryBoundary q={q} skeleton={<ListSkeleton />} isEmpty={(d) => d.length === 0} empty={<EmptyState title="No tracks yet" />}>
-        {(d) => <div>{d.map((s, i) => <SongRow key={s.id} song={s} index={i + 1} context={d} contextIndex={i} source="home" />)}</div>}
+        {(d) => <div role="list" aria-label="Top charts">{d.map((s, i) => <SongRow key={s.id} song={s} index={i + 1} context={d} contextIndex={i} source="home" />)}</div>}
       </QueryBoundary>
     </Section>
   );

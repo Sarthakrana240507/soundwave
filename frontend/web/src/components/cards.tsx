@@ -6,7 +6,7 @@ import { Icon } from './icons';
 export function MediaCard({ to, id, title, subtitle, src, round, onPlay, badge }: { to: string; id: string; title: string; subtitle?: string | null; src?: string | null; round?: boolean; onPlay?: () => void; badge?: string }) {
   return (
     <div className="group relative w-40 shrink-0 rounded-2xl bg-surface p-3 transition hover:bg-surface2 sm:w-44">
-      <Link to={to} className="block" aria-label={`${title}${subtitle ? ` — ${subtitle}` : ''}`}>
+      <Link to={to} className="block">
         <div className="relative"><Cover id={id} src={src} title={title} round={round} className="shadow-lg" />{badge && <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white">{badge}</span>}</div>
         <p className={cn('mt-3 truncate font-semibold', round && 'text-center')}>{title}</p>
         {subtitle && <p className={cn('truncate text-sm text-muted', round && 'text-center')}>{subtitle}</p>}

@@ -179,7 +179,7 @@ export default function PlaylistPage() {
                 {pl.role === 'owner' && <><IconButton label="Edit details" onClick={() => setModal('edit')}><Icon name="edit" /></IconButton><IconButton label="Manage collaborators" onClick={() => setModal('collab')}><Icon name="users" /></IconButton><IconButton label="Delete playlist" onClick={() => setConfirmDel(true)}><Icon name="trash" /></IconButton></>}
               </div>
               {tracks.length === 0 ? <EmptyState title="This playlist is empty" body={canEdit ? 'Use “Add to playlist” from any song to fill it up.' : undefined} action={canEdit ? <Link to="/search"><Button>Find songs</Button></Link> : undefined} /> : (
-                <div role="table" aria-label="Tracks">{tracks.map((s, i) => (
+                <div role="list" aria-label="Tracks">{tracks.map((s, i) => (
                   <SongRow key={s.id} song={s} index={i + 1} context={tracks} contextIndex={i} source={`playlist ${pl.name}`}
                     trailing={canEdit ? <span className="flex"><IconButton label={`Move ${s.title} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</IconButton><IconButton label={`Move ${s.title} down`} disabled={i === tracks.length - 1} onClick={() => move(i, 1)}>↓</IconButton><IconButton label={`Remove ${s.title}`} onClick={() => removeTrack(s)}><Icon name="close" size={16} /></IconButton></span> : undefined} />
                 ))}</div>

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCursorList, useGenres } from '@/api/hooks';
+import { readableOn } from '@/lib/format';
 import type { Album, Artist, PlaylistBrief, PublicUser, Song, Genre } from '@/api/types';
 import { ListSkeleton, MediaCard, Shelf } from '@/components/cards';
 import { Icon } from '@/components/icons';
@@ -76,7 +77,7 @@ function Landing({ onPick }: { onPick: (q: string) => void }) {
       {trending.data && trending.data.length > 0 && <Section title="Trending searches"><div className="flex flex-wrap gap-2">{trending.data.map((t) => <button key={t.query} onClick={() => onPick(t.query)} className="rounded-full border border-line px-4 py-2 text-sm hover:bg-surface2">🔥 {t.query}</button>)}</div></Section>}
       <Section title="Browse all">
         {genres.isLoading ? <ListSkeleton n={3} /> : genres.isError ? <ErrorState error={genres.error} onRetry={() => void genres.refetch()} /> : !genres.data?.length ? <EmptyState title="Nothing to browse yet" /> : (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{genres.data.map((g) => <Link key={g.id} to={`/genre/${g.id}`} className="brand-gradient grid h-24 content-end rounded-2xl p-3 text-lg font-black text-onbrand" style={g.color ? { background: g.color } : undefined}>{g.name}</Link>)}</div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{genres.data.map((g) => <Link key={g.id} to={`/genre/${g.id}`} className="brand-gradient grid h-24 content-end rounded-2xl p-3 text-lg font-black text-onbrand" style={g.color ? { background: g.color, color: readableOn(g.color) } : undefined}>{g.name}</Link>)}</div>
         )}
       </Section>
     </div>
