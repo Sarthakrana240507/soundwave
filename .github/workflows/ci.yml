@@ -32,6 +32,8 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      - name: Dependency advisories (production dependencies, high or worse)
+        run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
       - name: Install Redis (one test runs the rate limiter against a real redis-server; it skips if absent)
@@ -67,6 +69,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/${{ matrix.app }}/package-lock.json
       - run: npm ci
+      - name: Dependency advisories (production dependencies, high or worse)
+        run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm test
       - run: npm run build   # includes a full type-check

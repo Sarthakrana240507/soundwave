@@ -44,7 +44,7 @@ Ordered by what I would do first.
 1. **Rate limits are per IP only.** With `REDIS_URL` set they are shared by every replica (tested against a real Redis with two app instances); without it each instance counts separately. While Redis is unreachable (at start-up or mid-run) they fall back to **per-instance counting**, so protection weakens but is never removed and requests never fail. There is no per-account login throttle beyond the IP limit (Firebase applies its own sign-in protections).
 2. **Room codes are capabilities.** A 6-character code from a 32-letter alphabet is about 30 bits; anyone with the code can join (by design). Joining is throttled by the global limiter and the per-socket limiter only. *Recommendation:* per-user join-attempt limiting and/or longer codes for sensitive rooms.
 3. **No `Content-Security-Policy` on the web/admin containers.** It depends on each deployment's API and Firebase origins, so it is documented rather than baked in. Until one is set, an XSS bug would have more reach. The apps use React (escaping by default) and no `dangerouslySetInnerHTML` was found, but no automated XSS testing was done.
-4. **Dependency advisories.** `@grpc/grpc-js` (via `firebase`) is flagged high, but the apps import only `firebase/app` and `firebase/auth`; the gRPC package is **not present in the shipped bundles** (checked), and npm's suggested "fix" is a downgrade to Firebase v9. The remaining findings (`minimatch`, moderate) come from lint tooling and are dev-only. The backend's production dependencies have **no** known advisories. Re-run `npm audit` before each release; there is no automated gate yet.
+4. **Dependency advisories.** `npm audit --omit=dev --audit-level=high` is now a CI gate for the backend, web and admin. `@grpc/grpc-js` (pulled in by `firebase` → Firestore, which the apps never import: only `firebase/app` and `firebase/auth` are used, and gRPC is absent from the shipped bundles) was flagged high; Firebase still pins the vulnerable range, so web and admin carry an npm `overrides` entry forcing a patched `@grpc/grpc-js`. Remove the override once Firebase ships a fixed range. Dev-only advisories (lint tooling) are not gated. Production dependencies currently have **no** known advisories.
 5. **Local-disk media.** Uploaded audio sits on the API host. Back it up, and note a compromised API host exposes it. Object storage with scoped credentials is better; not implemented.
 6. **Single signing secret, no rotation overlap.** Rotating `JWT_ACCESS_SECRET` signs everyone out at once (acceptable at this scale; a key-id scheme would allow graceful rotation).
 7. **Forgot-password timing.** The response is identical for existing and unknown emails, but the work done differs slightly, so a patient attacker could measure a difference. Low risk behind the rate limit.
@@ -59,8 +59,7 @@ Ordered by what I would do first.
 * Set a CSP; restrict the Firebase web API key to your domains; turn on Firebase email-enumeration protection.
 * Add a Redis-backed rate limiter if you run more than one API instance.
 * Commission an independent penetration test, with the payment and account-recovery flows in scope.
-* Put `npm audit --omit=dev` in CI as a gate once the Firebase advisory is resolved upstream.
 
 ## Reporting a vulnerability
 
-Add a `SECURITY.md` with a contact address of your choosing before the project is public; none exists yet.
+See [SECURITY.md](../../SECURITY.md). It has a placeholder for the private reporting channel, which you must set before the repository is public.
