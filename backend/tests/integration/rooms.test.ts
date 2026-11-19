@@ -274,6 +274,23 @@ describe('presence, reconnect and host handoff', () => {
 });
 
 describe('abuse protection & live events', () => {
+  it('limits guessing of room codes per user (REST and socket share one budget); real codes and other users are unaffected', async () => {
+    const { guest, host, code } = await world();
+    const g = await open(guest);
+    for (let i = 0; i < 5; i++) expect((await request(app).get(`/api/v1/rooms/ZZZZZ${'ABCDE'[i]}`).set(guest.auth)).status).toBe(404);
+    for (let i = 0; i < 5; i++) expect((await call(g, 'room:join', { code: `YYYYY${'ABCDE'[i]}` })).error?.code).toBe('NOT_FOUND');
+    // budget (10) is spent: even the correct code is refused for now, on both transports
+    const blocked = await request(app).get(`/api/v1/rooms/${code}`).set(guest.auth);
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe('RATE_LIMITED');
+    expect((await call(g, 'room:join', { code })).error?.code).toBe('RATE_LIMITED');
+    // someone else is not punished for it, and a host's own room keeps working
+    expect((await request(app).get(`/api/v1/rooms/${code}`).set(host.auth)).status).toBe(200);
+    // a successful lookup never counts against the budget
+    const other = await makeUser();
+    for (let i = 0; i < 15; i++) expect((await request(app).get(`/api/v1/rooms/${code}`).set(other.auth)).status).toBe(200);
+  });
+
   it('rate-limits event floods per socket', async () => {
     const u = await makeUser();
     const s = await open(u);

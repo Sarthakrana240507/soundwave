@@ -1,10 +1,11 @@
 import { randomInt } from 'node:crypto';
 import { Types } from 'mongoose';
 import { ListeningRoom, RoomParticipant, Song, User } from '../models/index.js';
-import { AppError, badRequest, forbidden, notFound } from '../utils/errors.js';
+import { AppError, badRequest, forbidden, notFound, tooMany } from '../utils/errors.js';
 import { recordActivity } from './activity.service.js';
 import { entitlementsFor } from './entitlement.service.js';
 import { notify } from './notification.service.js';
+import { AttemptLimiter } from '../utils/attemptLimiter.js';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
@@ -23,9 +24,21 @@ export function currentPositionMs(pb: { isPlaying: boolean; positionMs: number; 
   return pb.isPlaying ? pb.positionMs + Math.max(0, now - pb.updatedAtServer.getTime()) : pb.positionMs;
 }
 
-async function loadOpen(code: string) {
+/** A room code is a capability (~30 bits), so unknown-code lookups are budgeted per user: 10 misses per 10 minutes. */
+export const codeGuesses = new AttemptLimiter(10, 10 * 60_000);
+
+/** Throws 429 if this user has used up their wrong-code budget. Call before looking a code up on a user's behalf. */
+function guardGuessing(userId: string) {
+  if (!codeGuesses.allowed(userId)) throw tooMany(`Too many unknown room codes. Try again in ${Math.ceil(codeGuesses.retryAfterSec(userId) / 60)} minute(s).`);
+}
+
+async function loadOpen(code: string, userId?: string) {
+  if (userId) guardGuessing(userId);
   const room = await ListeningRoom.findOne({ code: code.toUpperCase() });
-  if (!room) throw notFound('Room');
+  if (!room) {
+    if (userId) codeGuesses.fail(userId);
+    throw notFound('Room');
+  }
   if (room.status !== 'open') throw new AppError(410, 'ROOM_CLOSED', 'This room has been closed');
   return room;
 }
@@ -58,8 +71,12 @@ export const roomService = {
 
   /** Full state for members; limited info for anyone else (so codes can't be used to peek). */
   async view(code: string, userId: string) {
+    guardGuessing(userId);
     const room = await ListeningRoom.findOne({ code: code.toUpperCase() }).lean();
-    if (!room) throw notFound('Room');
+    if (!room) {
+      codeGuesses.fail(userId);
+      throw notFound('Room');
+    }
     const member = await RoomParticipant.exists({ roomId: room._id, userId, online: true });
     if (member) return roomService.snapshot(code);
     const [host, count] = await Promise.all([User.findById(room.hostId).select('displayName').lean(), RoomParticipant.countDocuments({ roomId: room._id, online: true })]);
@@ -88,7 +105,7 @@ export const roomService = {
   },
 
   async join(userId: string, code: string) {
-    const room = await loadOpen(code);
+    const room = await loadOpen(code, userId);
     const u = await User.findById(userId).select('status').lean();
     if (!u || u.status !== 'active') throw forbidden('Account is not available');
     const existing = await RoomParticipant.findOne({ roomId: room._id, userId });

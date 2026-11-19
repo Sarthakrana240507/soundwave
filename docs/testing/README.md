@@ -6,7 +6,7 @@ What is tested, how to run it, and what is deliberately **not** covered.
 
 | Suite | Command | What it needs | Count at last run |
 |---|---|---|---|
-| Backend (unit + integration) | `cd backend && npm test` | nothing: uses an in-memory MongoDB | 244 |
+| Backend (unit + integration) | `cd backend && npm test` | nothing: uses an in-memory MongoDB | 264 |
 | Web unit/component | `cd frontend/web && npm test` | nothing | 42 |
 | Admin unit/component | `cd frontend/admin && npm test` | nothing | 16 |
 | Web browser E2E (incl. axe accessibility audit) | `cd frontend/web && npm run e2e` | Chromium (`npx playwright install chromium`) | 16 |
