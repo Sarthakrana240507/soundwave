@@ -17,5 +17,5 @@ export default defineConfig({
     },
   },
   build: { sourcemap: true, chunkSizeWarningLimit: 700 },
-  test: { environment: 'jsdom', globals: true, setupFiles: ['src/test/setup.ts'], css: false, exclude: ['e2e/**', 'node_modules/**'] },
+  test: { environment: 'jsdom', globals: true, setupFiles: ['src/test/setup.ts'], css: false, exclude: ['e2e/**', 'e2e-csp/**', 'node_modules/**'] },
 });
