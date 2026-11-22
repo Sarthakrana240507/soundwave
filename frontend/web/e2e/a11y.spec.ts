@@ -10,6 +10,7 @@ import { createVerifiedUser, loginViaUi } from './helpers';
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 async function audit(page: Page, label: string) {
+  await expect(page.locator('.skeleton')).toHaveCount(0); // audit loaded content, not loading placeholders
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   const summary = violations.map((v) => `  [${v.impact}] ${v.id}: ${v.help} (${v.nodes.length}×) e.g. ${v.nodes.slice(0, 3).map((n) => n.html.slice(0, 150)).join('  |  ')}`);
   expect(violations, `${label}\n${summary.join('\n')}`).toEqual([]);
@@ -18,7 +19,7 @@ async function audit(page: Page, label: string) {
 test.describe('accessibility (axe)', () => {
   for (const scheme of ['light', 'dark'] as const) {
     test(`signed-out screens, ${scheme}`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       for (const path of ['/login', '/register', '/forgot-password']) {
         await page.goto(path);
         await page.getByRole('heading', { level: 1 }).waitFor();
@@ -27,11 +28,14 @@ test.describe('accessibility (axe)', () => {
     });
 
     test(`signed-in screens, ${scheme}`, async ({ page, request }) => {
-      await page.emulateMedia({ colorScheme: scheme });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
       const email = await createVerifiedUser(request, { plan: 'premium' });
       await loginViaUi(page, email);
+      await expect(page.getByRole('button', { name: /account menu/i })).toBeVisible(); // signed in, not still on the login page
       for (const path of ['/', '/search', '/library', '/premium', '/rooms', '/friends', '/notifications', '/settings']) {
         await page.goto(path);
+        await expect(page).toHaveURL((u) => u.pathname === path); // an auth redirect would land on /login and audit the wrong page
+        await expect(page.getByRole('button', { name: /account menu/i })).toBeVisible();
         await page.getByRole('heading', { level: 1 }).first().waitFor();
         await page.waitForLoadState('networkidle');
         await audit(page, `${path} (${scheme})`);

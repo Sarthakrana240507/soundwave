@@ -100,7 +100,7 @@ export function SegmentedBar({ parts }: { parts: { name: string; value: number }
   return (
     <div className="space-y-3">
       <div role="img" aria-label={parts.map((p) => `${p.name}: ${p.value} (${Math.round((p.value / total) * 100)}%)`).join(', ')} className="flex h-7 w-full overflow-hidden rounded-lg" style={{ gap: 2 }}>
-        {nonzero.map((p) => { const i = parts.indexOf(p); const pct = (p.value / total) * 100; return <div key={p.name} title={`${p.name}: ${full.format(p.value)} (${Math.round(pct)}%)`} className="grid place-items-center overflow-visible rounded text-[11px] font-bold text-white" style={{ width: `${pct}%`, background: SERIES[i % 4], color: 'var(--on-brand)' }}>{pct >= 12 ? `${Math.round(pct)}%` : ''}</div>; })}
+        {nonzero.map((p) => { const i = parts.indexOf(p); const pct = (p.value / total) * 100; return <div key={p.name} title={`${p.name}: ${full.format(p.value)} (${Math.round(pct)}%)`} className="grid place-items-center overflow-visible rounded text-[11px] font-bold" style={{ width: `${pct}%`, background: SERIES[i % 4], color: '#000' /* only black clears 4.5:1 on every series colour, light and dark */ }}>{pct >= 12 ? `${Math.round(pct)}%` : ''}</div>; })}
       </div>
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="Breakdown">
         {parts.map((p, i) => <li key={p.name} className="flex items-center gap-2"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: SERIES[i % 4] }} /><span className="capitalize text-muted">{p.name}</span><b className="tabular-nums">{full.format(p.value)}</b></li>)}
