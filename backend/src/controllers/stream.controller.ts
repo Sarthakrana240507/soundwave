@@ -88,7 +88,7 @@ export const stream: RequestHandler = asyncHandler(async (req, res) => {
   }
   res.setHeader('Content-Length', end - start + 1);
 
-  const file = storage.read(key, { start, end }); // streamed from disk in chunks; never fully buffered
+  const file = await storage.read(key, { start, end }); // streamed in chunks; never fully buffered
   file.on('error', (err) => {
     logger.error({ err, songId: id }, 'Stream read error');
     res.destroy(err);

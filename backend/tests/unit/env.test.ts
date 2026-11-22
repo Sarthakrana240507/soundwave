@@ -43,6 +43,14 @@ describe('environment loading', () => {
     expect(() => loadEnv({ ...example, NODE_ENV: 'production', CORS_ORIGINS: 'https://app.example.com', JWT_ACCESS_SECRET: 'r'.repeat(40), STREAM_URL_SECRET: 's'.repeat(40) })).not.toThrow();
   });
 
+  it('storage defaults to local; the s3 driver needs a bucket and region and either both keys or neither', () => {
+    expect(loadEnv({ ...base }).STORAGE_DRIVER).toBe('local');
+    expect(() => loadEnv({ ...base, STORAGE_DRIVER: 's3' })).toThrow(/S3_BUCKET, S3_REGION/);
+    expect(() => loadEnv({ ...base, STORAGE_DRIVER: 's3', S3_BUCKET: 'my-bucket', S3_REGION: 'eu-west-1', S3_ACCESS_KEY_ID: 'AKIA' })).toThrow(/both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY/);
+    expect(loadEnv({ ...base, STORAGE_DRIVER: 's3', S3_BUCKET: 'my-bucket', S3_REGION: 'eu-west-1', S3_ENDPOINT: '', S3_ACCESS_KEY_ID: '' }).S3_BUCKET).toBe('my-bucket'); // blanks are "unset"
+    expect(() => loadEnv({ ...base, STORAGE_DRIVER: 'ftp' })).toThrow();
+  });
+
   it('TRUST_PROXY defaults to one proxy (nginx) and rejects nonsense', () => {
     expect(loadEnv(base).TRUST_PROXY).toBe(1);
     expect(loadEnv({ ...base, TRUST_PROXY: '2' }).TRUST_PROXY).toBe(2);

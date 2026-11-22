@@ -41,7 +41,16 @@ const schema = z.object({
   CHECKOUT_SUCCESS_URL: z.string().url().optional(),
   CHECKOUT_CANCEL_URL: z.string().url().optional(),
   BILLING_RETURN_URL: z.string().url().optional(),
+  // Where uploaded audio lives. `local` = a directory (single API node or a shared volume); `s3` = any S3-compatible bucket
+  // (AWS S3, Cloudflare R2, MinIO, Backblaze B2, DigitalOcean Spaces). Credentials may be left blank to use the SDK's default chain (IAM role).
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_DIR: z.string().default('./storage'),
+  S3_BUCKET: z.string().min(3).optional(),
+  S3_REGION: z.string().min(1).optional(),
+  S3_ENDPOINT: z.string().url().optional(), // set for non-AWS providers
+  S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false'), // MinIO and some providers need path-style addressing
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   UPLOAD_MAX_MB: z.coerce.number().int().positive().default(30),
   STREAM_URL_TTL_SECONDS: z.coerce.number().int().positive().default(300),
 });
@@ -63,6 +72,11 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const env = parsed.data;
   if (env.NODE_ENV === 'production' && env.CORS_ORIGINS.includes('*')) {
     throw new Error('CORS_ORIGINS must not contain a wildcard in production');
+  }
+  if (env.STORAGE_DRIVER === 's3') {
+    const missing = (['S3_BUCKET', 'S3_REGION'] as const).filter((k) => !env[k]);
+    if (missing.length) throw new Error(`STORAGE_DRIVER=s3 needs: ${missing.join(', ')}`);
+    if (!!env.S3_ACCESS_KEY_ID !== !!env.S3_SECRET_ACCESS_KEY) throw new Error('Set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or neither (to use the default credential chain)');
   }
   // The placeholder secrets in .env.example are public. They are long enough to pass validation, so refuse them outright in production.
   if (env.NODE_ENV === 'production') {

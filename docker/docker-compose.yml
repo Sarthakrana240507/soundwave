@@ -80,6 +80,14 @@ services:
       CHECKOUT_CANCEL_URL: ${CHECKOUT_CANCEL_URL:-}
       BILLING_RETURN_URL: ${BILLING_RETURN_URL:-}
       STORAGE_DIR: /data/storage
+      # Audio storage: `local` (the media volume) or `s3` (any S3-compatible bucket; then the media volume is unused).
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
     volumes:
       - media:/data/storage
     expose:

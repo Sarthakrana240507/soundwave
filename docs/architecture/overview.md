@@ -68,7 +68,7 @@ sequenceDiagram
 
 ## Known limitations (also in the README)
 
-* Media is stored on local disk; Cloudinary/S3 drivers are not implemented.
+* Media lives behind a `StorageProvider` interface with two drivers: a local directory (default) and any S3-compatible bucket (`STORAGE_DRIVER=s3`). The S3 driver is tested against an in-process fake, **not yet against a real provider**. The API always streams the bytes itself (so signed URLs, entitlement checks and Range still apply); the bucket is never exposed to clients. Cloudinary is not implemented.
 * No formal security review, load testing or performance measurement has been done.
 * Real Firebase, Stripe, SMTP and FCM have never been exercised (no credentials in the development environment).
 * The Flutter app has not been run on a device; iOS has never been built.
