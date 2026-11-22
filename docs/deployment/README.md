@@ -106,7 +106,7 @@ Back up the `media` volume too, and **test a restore** before you rely on it.
 
 * [ ] HTTPS everywhere; `TRUST_PROXY` matches your proxy chain.
 * [ ] Firewall: only 80/443 (to your TLS terminator). Do not publish 27017, 6379 or 4000.
-* [ ] Add a `Content-Security-Policy` for the web/admin containers (it depends on your API and Firebase origins, so it is deliberately not baked into the image).
+* [x] `Content-Security-Policy` is built into the web/admin images (see docs/security). It frames your Firebase auth domain automatically (taken from `VITE_FIREBASE_AUTH_DOMAIN` at build time). If you add a third-party origin the browser must call (an error tracker, say), set `CSP_CONNECT_EXTRA` on the web/admin containers to the space-separated origins; do not loosen `script-src`. If you serve the apps somewhere other than the bundled nginx, you must send an equivalent policy yourself.
 * [ ] Scheduled MongoDB backups, restore tested.
 * [ ] Firebase: restrict the web API key to your domains; enable email-enumeration protection.
 * [ ] Rotate `JWT_ACCESS_SECRET` / `STREAM_URL_SECRET` if ever exposed (this signs everyone out and invalidates stream links).

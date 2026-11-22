@@ -21,8 +21,8 @@ server {
   # Uploads are capped by the API (UPLOAD_MAX_MB, default 30); leave headroom for multipart overhead.
   client_max_body_size 40m;
 
-  # Baseline hardening headers. A Content-Security-Policy is deliberately NOT set here: the right policy depends on the API origin
-  # and the Firebase endpoints of each deployment, so it belongs in that deployment's config (see docs/deployment).
+  # Baseline hardening headers. The Content-Security-Policy is set on the app shell below (`location /`); its text is the single source
+  # of truth for frontend/*/e2e (csp) tests, which load the production build under exactly this policy.
   add_header X-Content-Type-Options "nosniff" always;
   add_header X-Frame-Options "DENY" always;
   add_header Referrer-Policy "strict-origin-when-cross-origin" always;
@@ -82,6 +82,11 @@ server {
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    # CSP: scripts only from this origin (plus Google's sign-in script); no inline scripts, no plugins, no framing, no base-tag tricks.
+    # API, audio and WebSocket are same-origin (the proxy above). Firebase Auth talks to the Google endpoints listed and, for Google
+    # sign-in, frames ${CSP_AUTH_DOMAIN} and accounts.google.com. Cover art may come from any https host (img-src https:), which is
+    # an accepted, low-risk exposure. ${CSP_CONNECT_EXTRA} is empty by default; add origins (space separated) such as an error tracker.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com ${CSP_CONNECT_EXTRA}; frame-src https://${CSP_AUTH_DOMAIN} https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
     try_files $uri /index.html;
   }
 

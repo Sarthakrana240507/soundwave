@@ -101,6 +101,9 @@ jobs:
       # Playwright starts the test backend (in-memory DB, fake identity provider) and the dev server itself.
       - run: npm run e2e
         working-directory: frontend/${{ matrix.app }}
+      # The same app, production build, served under the Content-Security-Policy that nginx ships (read from the template).
+      - run: npm run e2e:csp
+        working-directory: frontend/${{ matrix.app }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -200,6 +203,13 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/api/v1/health/live && break; sleep 2; done
           curl -fsS http://127.0.0.1:8080/api/v1/health/live | grep -q '"status":"ok"'
           curl -sI http://127.0.0.1:8080/ | grep -qi "x-content-type-options: nosniff"
+          # The CSP is rendered with no unsubstituted ${...} placeholders and still forbids inline scripts, plugins and framing
+          csp="$(curl -sI http://127.0.0.1:8080/ | grep -i '^content-security-policy:')"
+          echo "$csp"
+          echo "$csp" | grep -q "script-src 'self' https://apis.google.com;"
+          echo "$csp" | grep -q "object-src 'none'"
+          echo "$csp" | grep -q "frame-ancestors 'none'"
+          if echo "$csp" | grep -q '\${'; then echo 'unsubstituted placeholder in CSP'; exit 1; fi
 
   compose-stack:
     name: Whole stack with docker compose
@@ -238,6 +248,8 @@ jobs:
           curl -fsS http://localhost:8080/ | grep -qi '<div id="root"'
           curl -fsS http://localhost:8081/ | grep -qi '<div id="root"'
           curl -fsS http://localhost:8080/some/client/route | grep -qi '<div id="root"'
+          # the compose-built web image frames the Firebase auth domain it was built with (Google sign-in)
+          curl -sI http://localhost:8080/ | grep -i '^content-security-policy:' | grep -q "frame-src https://"
       - name: Only web and admin are published; MongoDB, Redis and the API are not reachable from the host
         run: |
           for p in 27017 6379 4000; do

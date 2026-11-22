@@ -5,7 +5,7 @@
  */
 process.env.NODE_ENV = 'test';
 process.env.PORT ??= '4000';
-process.env.API_BASE_URL = `http://localhost:${process.env.PORT}`;
+process.env.API_BASE_URL ??= `http://localhost:${process.env.PORT}`;
 process.env.CORS_ORIGINS = 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174';
 process.env.MONGODB_URI = 'mongodb://placeholder/live';
 delete process.env.REDIS_URL;

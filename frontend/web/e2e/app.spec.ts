@@ -213,8 +213,9 @@ test.describe('listening rooms (two browsers)', () => {
   test('host controls playback and a guest stays in sync', async ({ browser, request }) => {
     const hostEmail = await createVerifiedUser(request, { name: 'Hannah Host', plan: 'premium' });
     const guestEmail = await createVerifiedUser(request, { name: 'Gus Guest' });
-    const hostCtx = await browser.newContext({ baseURL: 'http://localhost:5173' });
-    const guestCtx = await browser.newContext({ baseURL: 'http://localhost:5173' });
+    const baseURL = test.info().project.use.baseURL;
+    const hostCtx = await browser.newContext({ baseURL });
+    const guestCtx = await browser.newContext({ baseURL });
     const host = await hostCtx.newPage();
     const guest = await guestCtx.newPage();
     try {

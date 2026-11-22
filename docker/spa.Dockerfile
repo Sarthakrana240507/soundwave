@@ -31,8 +31,12 @@ COPY frontend/${APP}/ ./
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+ARG VITE_FIREBASE_AUTH_DOMAIN=localhost
 # Templates in /etc/nginx/templates are rendered into conf.d at start-up with the container's environment variables.
-ENV API_UPSTREAM=api:4000
+# CSP_AUTH_DOMAIN (the Firebase auth domain, which Google sign-in frames) defaults to the one compiled into the app.
+ENV API_UPSTREAM=api:4000 \
+    CSP_AUTH_DOMAIN=${VITE_FIREBASE_AUTH_DOMAIN} \
+    CSP_CONNECT_EXTRA=
 COPY docker/nginx-spa.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080

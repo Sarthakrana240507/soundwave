@@ -1,3 +1,4 @@
+import './lib/zodConfig'; // must run before any schema is parsed
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';

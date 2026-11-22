@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 /** Browser test against REAL Firebase. Run: npx playwright test -c playwright.live.config.ts (needs backend/.env and frontend/web/.env). */
 export default defineConfig({
   testDir: './e2e-live',
+  testIgnore: 'csp-live.spec.ts', // that one runs under playwright.live-csp.config.ts
   timeout: 60_000,
   expect: { timeout: 15_000 },
   workers: 1,

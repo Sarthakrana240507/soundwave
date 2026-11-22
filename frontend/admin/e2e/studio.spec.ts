@@ -51,8 +51,9 @@ test.describe('publishing workflow (artist -> admin -> listeners)', () => {
     const adminEmail = await createUser(request, { tag: 'boss', name: 'Bo Boss', role: 'admin' });
     const fan = await apiLogin(request, await createUser(request, { tag: 'fan' }));
     const title = `Studio Upload ${Date.now()}`;
-    const artistCtx = await browser.newContext({ baseURL: 'http://localhost:5174' });
-    const adminCtx = await browser.newContext({ baseURL: 'http://localhost:5174' });
+    const baseURL = test.info().project.use.baseURL;
+    const artistCtx = await browser.newContext({ baseURL });
+    const adminCtx = await browser.newContext({ baseURL });
     const artist = await artistCtx.newPage();
     const admin = await adminCtx.newPage();
     try {

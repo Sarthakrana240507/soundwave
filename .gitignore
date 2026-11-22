@@ -26,3 +26,4 @@ secrets/
 
 # local Flutter build-time Firebase settings (public identifiers, but per-environment)
 frontend/mobile/firebase.defines.json
+dist-csp/
