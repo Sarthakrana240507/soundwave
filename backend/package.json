@@ -20,7 +20,8 @@
     "docs:gen": "tsx src/scripts/gen-docs.ts",
     "make-admin": "tsx src/scripts/make-admin.ts",
     "perf": "tsx tests/perf/perf.ts",
-    "demo": "DEMO=1 tsx tests/e2e/server.ts"
+    "demo": "DEMO=1 tsx tests/e2e/server.ts",
+    "perf:rooms": "tsx tests/perf/rooms.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1175.0",

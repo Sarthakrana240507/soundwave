@@ -71,4 +71,22 @@ Zero errors in every scenario.
 * **Search is the slow one: about 20 ms per request even with no load.** A search used to load up to 200 fully populated songs (each pulling its artist and album), score them, and return 20; it now scores on a thin projection and loads full documents for the visible page only. That bought about 3 ms unloaded and roughly 40% more throughput under load (180 → 259 req/s). The remaining ~20 ms is the database scan, **confirmed with `explain` at 30,000 songs**: the unanchored, case-insensitive title match cannot use any regular index, so MongoDB walks the popularity index fetching documents until it has 200 matches. That examined about **4,800 documents for a common term (8 ms) and all 30,000 when few titles match (32 ms)**, before the API does any work, and it grows linearly with the catalogue. There is no cheap code fix; the real one is a search index (Atlas Search or Elasticsearch). At this catalogue size it is acceptable.
 * **Recommendations are cheap per request (about 7 ms unloaded)** but cost more than most under load (155 req/s). They are intentionally **not cached**: feedback such as "hide this" must take effect on the next request, and stale recommendations are a worse failure than slow ones. A short per-user cache with explicit invalidation on feedback and plays would be the next step if needed.
 * **Scaling:** the API is stateless (sockets use the Redis adapter), so more replicas raise throughput roughly linearly until MongoDB becomes the limit. Rate limiting is per instance (see the security notes).
-* **Not measured:** the real-time layer (many concurrent sockets), file upload throughput, large notification fan-out, MongoDB on separate hardware, cold-cache behaviour, anything over a real network, and the clients' own rendering performance.
+* **Not measured:** file upload throughput, large notification fan-out, MongoDB on separate hardware, cold-cache behaviour, anything over a real network, and the clients' own rendering performance.
+
+## Real-time rooms (WebSocket load)
+
+```bash
+cd backend
+npm run perf:rooms                                   # 20 rooms × (1 host + 10 listeners) = 220 sockets, 10 s
+ROOMS=100 LISTENERS=19 DURATION=15 npm run perf:rooms     # 2,000 sockets (a room holds 20 people by default)
+```
+
+`backend/tests/perf/rooms.ts` starts the real API as a separate process, connects real Socket.IO clients over WebSocket, joins them to rooms, and has every host send playback controls (track, play, seek, pause) one at a time, 250 ms apart. It measures how long each state update takes to reach **every** listener and whether every listener got **every** update. It exits non-zero on a lost update or any error. (Its first version reported 40 "errors"; those were the harness sending `play`/`seek` before a track was loaded, which the server correctly refused, so it now starts with `track`.)
+
+| Sockets | Updates delivered | Lost | state → listener p50 / p95 / p99 / max | `room:join` p50 / p95 | server RSS before → after |
+|---:|---:|---:|---|---|---|
+| 220 (20 rooms) | 7,400 / 7,400 | 0 | 24 / 33 / 34 / 39 ms | 16 / 20 ms | 195 → 201 MB |
+| 1,000 (50 rooms) | 53,675 / 53,675 | 0 | 18 / 32 / 37 / 40 ms | 36 / 45 ms | 242 → 359 MB |
+| 2,000 (100 rooms) | 111,283 / 111,283 | 0 | 5 / 30 / 71 / 76 ms | 63 / 77 ms | 274 → 513 MB |
+
+Same caveats as above, plus: load generator, API and the in-memory MongoDB share one machine; **one API process and no Redis**, so the cross-instance adapter is not exercised; each room has one controller sending about 4 updates a second, which is far busier than real listening (a person pauses now and then), so it is a stress shape rather than a realistic mix. Memory grew during the 15 s storm (about 240 MB at 2,000 sockets); this was **not** investigated and a short run cannot tell a leak from garbage not yet collected, so a longer soak run that watches memory after the sockets close is still to do. Network loss, reconnection storms and mobile radio behaviour are not covered.
