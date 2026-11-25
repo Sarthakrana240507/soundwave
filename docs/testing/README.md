@@ -13,7 +13,7 @@ What is tested, how to run it, and what is deliberately **not** covered.
 | Web browser E2E under the shipped CSP (production build) | `cd frontend/web && npm run e2e:csp` | Chromium | 15 |
 | Admin browser E2E (incl. axe accessibility audit) | `cd frontend/admin && npm run e2e` | Chromium | 15 |
 | Admin browser E2E under the shipped CSP | `cd frontend/admin && npm run e2e:csp` | Chromium | 12 |
-| Flutter unit/BLoC/widget | `cd frontend/mobile && flutter test` | Flutter SDK | 302 (+2 skipped) |
+| Flutter unit/BLoC/widget | `cd frontend/mobile && flutter test` | Flutter SDK | 306 (+2 skipped) |
 | Flutter live contract | see below | a running test backend | 2 |
 | Performance / load | `cd backend && npm run perf` | nothing (in-memory MongoDB) | see [performance.md](performance.md) |
 | Static checks | `npm run lint && npm run typecheck` (backend) · `npm run lint` (web, admin) · `flutter analyze` | | all clean |
