@@ -149,6 +149,7 @@ describe('demo payments are off by default', () => {
   it('the imitation Razorpay does not exist, and the apps are told this is not a demo', async () => {
     expect((await request(app).get('/__demo/razorpay/pay/sub_x')).status).toBe(404);
     expect((await request(app).post('/__demo/razorpay/v1/subscriptions').send({})).status).toBe(404);
+    expect((await request(app).get('/__demo/mail')).status).toBe(404); // and the demo inbox does not exist either
     const u = await makeUser();
     expect((await request(app).get('/api/v1/subscriptions/me').set(u.auth)).body.data.billing.demo).toBe(false);
   });

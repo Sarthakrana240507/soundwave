@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { env, isProd } from '../config/env.js';
+import { demoMailer } from '../demo/mailDemo.js';
 import { logger } from '../utils/logger.js';
 
 export interface Mail {
@@ -46,7 +47,8 @@ class SmtpMailer implements Mailer {
   }
 }
 
-let mailer: Mailer = new SmtpMailer();
+// MAIL_DEMO (development only; refused in production by the config) swaps the SMTP transport for an in-memory inbox page.
+let mailer: Mailer = env.MAIL_DEMO === 'true' && !isProd ? demoMailer : new SmtpMailer();
 export const getMailer = () => mailer;
 export const setMailer = (m: Mailer) => {
   mailer = m;

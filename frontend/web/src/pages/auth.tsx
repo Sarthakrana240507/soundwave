@@ -84,7 +84,7 @@ export function Login() {
 const pw = z.string().min(8, 'At least 8 characters').regex(/[a-z]/, 'Add a lowercase letter').regex(/[A-Z]/, 'Add an uppercase letter').regex(/\d/, 'Add a digit');
 const regSchema = z.object({ displayName: z.string().trim().min(1, 'Enter a name').max(60), email: z.string().email('Enter a valid email'), password: pw, confirm: z.string() }).refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Passwords do not match' });
 export function Register() {
-  const [done, setDone] = useState<{ email: string; sent: boolean } | null>(null);
+  const [done, setDone] = useState<{ email: string; sent: boolean; demoInbox?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<z.infer<typeof regSchema>>({ resolver: zodResolver(regSchema) });
@@ -92,12 +92,13 @@ export function Register() {
     setError(null);
     try {
       const r = await session.register({ email: v.email, password: v.password, displayName: v.displayName });
-      setDone({ email: v.email, sent: r.verificationEmailSent });
+      setDone({ email: v.email, sent: r.verificationEmailSent, demoInbox: r.demoInboxUrl });
     } catch (e) { setError(msgOf(e)); }
   });
   if (done) {
     return (
       <Shell title="Check your email" subtitle={done.sent ? `We sent a verification link to ${done.email}.` : `Your account is created, but we couldn't send the email to ${done.email} right now.`}>
+        {done.demoInbox && <p role="note" className="rounded-xl border-2 border-brand bg-surface px-3 py-2 text-sm font-semibold">Demo mode: no real email is sent. <a className="underline" href={done.demoInbox} target="_blank" rel="noreferrer">Open the demo inbox</a> to read it.</p>}
         <p className="text-sm text-muted">Open the link, then come back and sign in.</p>
         {resent && <p role="status" className="text-sm text-ok">Sent again.</p>}
         <FormError text={error} />

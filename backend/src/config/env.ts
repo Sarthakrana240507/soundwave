@@ -27,6 +27,9 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.string().default('SoundWave <no-reply@soundwave.local>'),
+  // DEMO inbox: instead of sending, keep outgoing email in memory and show it at /__demo/mail, so verification and password-reset links
+  // can be clicked with no SMTP account. Development only: the server refuses to start with this on in production.
+  MAIL_DEMO: z.enum(['true', 'false']).default('false'),
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
@@ -82,6 +85,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Invalid environment configuration:\n${issues}`);
   }
   const env = parsed.data;
+  if (env.MAIL_DEMO === 'true' && env.NODE_ENV === 'production') throw new Error('Refusing to start: MAIL_DEMO=true shows every outgoing email (including password-reset links) on a web page and must never run in production');
   if (env.PAYMENT_DEMO === 'true') {
     if (env.NODE_ENV === 'production') throw new Error('Refusing to start: PAYMENT_DEMO=true simulates payments and must never run in production');
     // Zero-setup demo: fixed, obviously fake credentials and plan ids, used only against the built-in imitation.

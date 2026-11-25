@@ -101,7 +101,9 @@ export const authService = {
       throw err;
     }
     const verificationEmailSent = await authService.sendVerification(user.email, user.displayName);
-    return { user: toPublicUser(user), verificationEmailSent };
+    // MAIL_DEMO only: where the apps can send the person to read the (not really sent) email. Absent in every real deployment.
+    const demoInboxUrl = env.MAIL_DEMO === 'true' ? `${env.API_BASE_URL.replace(/\/$/, '')}/__demo/mail` : undefined;
+    return { user: toPublicUser(user), verificationEmailSent, ...(demoInboxUrl ? { demoInboxUrl } : {}) };
   },
 
   async sendVerification(email: string, displayName: string) {

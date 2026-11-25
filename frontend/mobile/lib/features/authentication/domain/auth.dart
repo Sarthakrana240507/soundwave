@@ -1,20 +1,42 @@
 import 'package:equatable/equatable.dart';
 
 class NotificationPrefs extends Equatable {
-  const NotificationPrefs({this.push = true, this.email = true, this.newRelease = true, this.follower = true, this.collaboration = true, this.recommendation = true});
+  const NotificationPrefs({
+    this.push = true,
+    this.email = true,
+    this.newRelease = true,
+    this.follower = true,
+    this.collaboration = true,
+    this.recommendation = true,
+  });
   final bool push, email, newRelease, follower, collaboration, recommendation;
 
   factory NotificationPrefs.fromJson(Map<String, dynamic>? j) => NotificationPrefs(
-        push: j?['push'] as bool? ?? true, email: j?['email'] as bool? ?? true, newRelease: j?['newRelease'] as bool? ?? true,
-        follower: j?['follower'] as bool? ?? true, collaboration: j?['collaboration'] as bool? ?? true, recommendation: j?['recommendation'] as bool? ?? true,
-      );
+    push: j?['push'] as bool? ?? true,
+    email: j?['email'] as bool? ?? true,
+    newRelease: j?['newRelease'] as bool? ?? true,
+    follower: j?['follower'] as bool? ?? true,
+    collaboration: j?['collaboration'] as bool? ?? true,
+    recommendation: j?['recommendation'] as bool? ?? true,
+  );
 
-  Map<String, bool> toJson() => {'push': push, 'email': email, 'newRelease': newRelease, 'follower': follower, 'collaboration': collaboration, 'recommendation': recommendation};
+  Map<String, bool> toJson() => {
+    'push': push,
+    'email': email,
+    'newRelease': newRelease,
+    'follower': follower,
+    'collaboration': collaboration,
+    'recommendation': recommendation,
+  };
 
   NotificationPrefs copyWith({bool? push, bool? email, bool? newRelease, bool? follower, bool? collaboration, bool? recommendation}) => NotificationPrefs(
-        push: push ?? this.push, email: email ?? this.email, newRelease: newRelease ?? this.newRelease, follower: follower ?? this.follower,
-        collaboration: collaboration ?? this.collaboration, recommendation: recommendation ?? this.recommendation,
-      );
+    push: push ?? this.push,
+    email: email ?? this.email,
+    newRelease: newRelease ?? this.newRelease,
+    follower: follower ?? this.follower,
+    collaboration: collaboration ?? this.collaboration,
+    recommendation: recommendation ?? this.recommendation,
+  );
 
   @override
   List<Object?> get props => [push, email, newRelease, follower, collaboration, recommendation];
@@ -22,8 +44,18 @@ class NotificationPrefs extends Equatable {
 
 class AppUser extends Equatable {
   const AppUser({
-    required this.id, required this.email, required this.emailVerified, required this.displayName, required this.role, required this.plan,
-    this.username, this.avatarUrl, this.bio, this.hideListeningActivity = false, this.privateProfile = false, this.prefs = const NotificationPrefs(),
+    required this.id,
+    required this.email,
+    required this.emailVerified,
+    required this.displayName,
+    required this.role,
+    required this.plan,
+    this.username,
+    this.avatarUrl,
+    this.bio,
+    this.hideListeningActivity = false,
+    this.privateProfile = false,
+    this.prefs = const NotificationPrefs(),
   });
   final String id;
   final String email;
@@ -85,7 +117,11 @@ abstract class AuthRepository {
   Future<AppUser?> restore();
   Future<AppUser> login(String email, String password);
   Future<AppUser> loginWithGoogle();
-  Future<({AppUser user, bool verificationEmailSent})> register({required String email, required String password, required String displayName});
+  Future<({AppUser user, bool verificationEmailSent, String? demoInboxUrl})> register({
+    required String email,
+    required String password,
+    required String displayName,
+  });
   Future<AppUser?> confirmVerification();
   Future<void> resendVerification(String email);
   Future<void> forgotPassword(String email);

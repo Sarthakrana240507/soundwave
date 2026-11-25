@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +17,7 @@ import { session } from '@/auth/session';
 import { useAuth } from '@/auth/store';
 import { RequireAuth } from '@/components/guards';
 import { SongRow } from '@/components/songs';
-import { Login } from '@/pages/auth';
+import { Login, Register } from '@/pages/auth';
 import { usePlayer } from '@/player/store';
 import { send } from '@/lib/api';
 
@@ -74,6 +74,34 @@ describe('Login form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Please verify your email');
     expect(screen.getByRole('button', { name: /resend verification email/i })).toBeInTheDocument();
+  });
+});
+
+describe('Register: the demo inbox notice', () => {
+  const fill = async () => {
+    await userEvent.type(screen.getByLabelText('Display name'), 'Demo Person');
+    await userEvent.type(screen.getByLabelText('Email'), 'demo@example.com');
+    await userEvent.type(screen.getByLabelText('Password'), 'Passw0rdXyz');
+    await userEvent.type(screen.getByLabelText('Confirm password'), 'Passw0rdXyz');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+  };
+  const user = { id: 'u1', email: 'demo@example.com', displayName: 'Demo Person', role: 'user', plan: 'free' };
+
+  it('says no real email is sent and links to the demo inbox when the server runs one', async () => {
+    vi.mocked(session.register).mockResolvedValue({ user, verificationEmailSent: true, demoInboxUrl: 'http://localhost:4000/__demo/mail' } as never);
+    wrap(<Register />);
+    await fill();
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent(/no real email is sent/i);
+    expect(within(note).getByRole('link', { name: /demo inbox/i })).toHaveAttribute('href', 'http://localhost:4000/__demo/mail');
+  });
+
+  it('shows no demo notice for real deployments', async () => {
+    vi.mocked(session.register).mockResolvedValue({ user, verificationEmailSent: true } as never);
+    wrap(<Register />);
+    await fill();
+    await screen.findByText(/We sent a verification link/);
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 });
 

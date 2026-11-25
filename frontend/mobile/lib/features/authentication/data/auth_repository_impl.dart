@@ -14,7 +14,9 @@ class AuthRepositoryImpl implements AuthRepository {
   final IdentityService _identity;
   final SharedPreferences _prefs;
 
-  String get _deviceId => _prefs.getString('sw.deviceId') ?? (() {
+  String get _deviceId =>
+      _prefs.getString('sw.deviceId') ??
+      (() {
         final id = 'mob-${const Uuid().v4()}';
         _prefs.setString('sw.deviceId', id);
         return id;
@@ -23,9 +25,10 @@ class AuthRepositoryImpl implements AuthRepository {
   String get _platform => kIsWeb ? 'web' : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
 
   Future<AppUser> _exchange(String path, String idToken) async {
-    final r = await _api.post<Map<String, dynamic>>(path, body: {
-      'idToken': idToken, 'client': 'mobile', 'rememberMe': true, 'deviceId': _deviceId, 'platform': _platform, 'deviceName': '$_platform device',
-    });
+    final r = await _api.post<Map<String, dynamic>>(
+      path,
+      body: {'idToken': idToken, 'client': 'mobile', 'rememberMe': true, 'deviceId': _deviceId, 'platform': _platform, 'deviceName': '$_platform device'},
+    );
     final d = r.data;
     await _tokens.save(accessToken: d['accessToken'] as String, refreshToken: d['refreshToken'] as String?);
     return AppUser.fromJson(d['user'] as Map<String, dynamic>);
@@ -51,15 +54,24 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<AppUser> me() async => AppUser.fromJson((await _api.get<Map<String, dynamic>>('/users/me')).data);
 
   @override
-  Future<AppUser> login(String email, String password) async => _exchange('/auth/login', await _identityCall(() => _identity.signInWithPassword(email, password)));
+  Future<AppUser> login(String email, String password) async =>
+      _exchange('/auth/login', await _identityCall(() => _identity.signInWithPassword(email, password)));
 
   @override
   Future<AppUser> loginWithGoogle() async => _exchange('/auth/google', await _identityCall(_identity.signInWithGoogle));
 
   @override
-  Future<({AppUser user, bool verificationEmailSent})> register({required String email, required String password, required String displayName}) async {
+  Future<({AppUser user, bool verificationEmailSent, String? demoInboxUrl})> register({
+    required String email,
+    required String password,
+    required String displayName,
+  }) async {
     final d = (await _api.post<Map<String, dynamic>>('/auth/register', body: {'email': email, 'password': password, 'displayName': displayName})).data;
-    return (user: AppUser.fromJson(d['user'] as Map<String, dynamic>), verificationEmailSent: d['verificationEmailSent'] as bool? ?? false);
+    return (
+      user: AppUser.fromJson(d['user'] as Map<String, dynamic>),
+      verificationEmailSent: d['verificationEmailSent'] as bool? ?? false,
+      demoInboxUrl: d['demoInboxUrl'] as String?,
+    );
   }
 
   @override
@@ -84,7 +96,9 @@ class AuthRepositoryImpl implements AuthRepository {
     final refresh = await _tokens.readRefreshToken();
     try {
       if (refresh != null) await _api.post<Map<String, dynamic>>('/auth/logout', body: {'refreshToken': refresh});
-    } catch (_) {/* the session is cleared locally either way */}
+    } catch (_) {
+      /* the session is cleared locally either way */
+    }
     await _tokens.clear();
     await _identity.signOut();
   }

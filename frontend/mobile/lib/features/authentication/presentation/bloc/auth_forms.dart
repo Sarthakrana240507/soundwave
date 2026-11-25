@@ -53,12 +53,16 @@ class RegisterCubit extends Cubit<AuthFormState> {
   String? registeredEmail;
   bool verificationEmailSent = false;
 
+  /// Set only when the server runs its DEMO inbox (no real email is sent; the message is readable at this page).
+  String? demoInboxUrl;
+
   Future<void> submit({required String name, required String email, required String password}) async {
     emit(const AuthFormState(status: FormStatus.submitting));
     try {
       final r = await _repo.register(email: email.trim(), password: password, displayName: name.trim());
       registeredEmail = r.user.email;
       verificationEmailSent = r.verificationEmailSent;
+      demoInboxUrl = r.demoInboxUrl;
       emit(const AuthFormState(status: FormStatus.success));
     } catch (e) {
       final ex = AppException.from(e);

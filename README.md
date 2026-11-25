@@ -74,6 +74,8 @@ cd backend && PAYMENT_DEMO=true DEMO=1 npx tsx tests/e2e/server.ts   # terminal 
 cd frontend/web && VITE_E2E=true npm run dev                          # terminal 2: open the app, Premium page
 ```
 
+**Demo inbox (no SMTP account needed).** With `MAIL_DEMO=true` the API keeps outgoing email in memory instead of sending it, and shows it at `/__demo/mail`: register, then open the inbox to click the verification link (the apps point you there). It is for development only: the page has **no login** and lists everyone's email, including password-reset links, so the server **refuses to start with it in production** and you must never expose a dev server that runs it. Use it with real Firebase too (`MAIL_DEMO=true npm run dev` in `backend`); the links it shows are the real Firebase ones.
+
 It is a demo, not a model of Razorpay: it proves our code, not that Razorpay accepts it (that needs the real test keys, see the deployment guide).
 
 ## Flutter live test (rooms)

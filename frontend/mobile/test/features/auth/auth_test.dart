@@ -109,7 +109,9 @@ void main() {
       },
       seed: () => const AuthFormState(status: FormStatus.failure, error: 'verify', errorCode: 'EMAIL_NOT_VERIFIED'),
       act: (c) => c.resend('a@b.co'),
-      expect: () => [const AuthFormState(status: FormStatus.failure, error: 'verify', errorCode: 'EMAIL_NOT_VERIFIED', info: 'Verification email sent. Check your inbox.')],
+      expect: () => [
+        const AuthFormState(status: FormStatus.failure, error: 'verify', errorCode: 'EMAIL_NOT_VERIFIED', info: 'Verification email sent. Check your inbox.'),
+      ],
     );
 
     blocTest<LoginCubit, AuthFormState>(
@@ -124,8 +126,25 @@ void main() {
   });
 
   group('RegisterCubit / ForgotPasswordCubit', () {
+    test('register remembers the demo inbox address only when the server is running its demo inbox', () async {
+      when(
+        () => repo.register(email: 'd@x.io', password: 'Passw0rd1', displayName: 'Demo'),
+      ).thenAnswer((_) async => (user: newUser, verificationEmailSent: true, demoInboxUrl: 'http://localhost:4000/__demo/mail'));
+      final c = RegisterCubit(repo);
+      await c.submit(name: 'Demo', email: 'd@x.io', password: 'Passw0rd1');
+      expect(c.demoInboxUrl, 'http://localhost:4000/__demo/mail');
+      when(
+        () => repo.register(email: 'r@x.io', password: 'Passw0rd1', displayName: 'Real'),
+      ).thenAnswer((_) async => (user: newUser, verificationEmailSent: true, demoInboxUrl: null));
+      final real = RegisterCubit(repo);
+      await real.submit(name: 'Real', email: 'r@x.io', password: 'Passw0rd1');
+      expect(real.demoInboxUrl, isNull);
+    });
+
     test('register remembers the email and whether the verification mail went out', () async {
-      when(() => repo.register(email: 'n@x.io', password: 'Passw0rd1', displayName: 'New')).thenAnswer((_) async => (user: newUser, verificationEmailSent: false));
+      when(
+        () => repo.register(email: 'n@x.io', password: 'Passw0rd1', displayName: 'New'),
+      ).thenAnswer((_) async => (user: newUser, verificationEmailSent: false, demoInboxUrl: null));
       final c = RegisterCubit(repo);
       await c.submit(name: ' New ', email: ' n@x.io ', password: 'Passw0rd1');
       expect(c.state.status, FormStatus.success);
@@ -134,7 +153,13 @@ void main() {
     });
 
     test('register reports duplicates', () async {
-      when(() => repo.register(email: any(named: 'email'), password: any(named: 'password'), displayName: any(named: 'displayName'))).thenThrow(const AppException('EMAIL_IN_USE', 'An account with this email already exists', status: 409));
+      when(
+        () => repo.register(
+          email: any(named: 'email'),
+          password: any(named: 'password'),
+          displayName: any(named: 'displayName'),
+        ),
+      ).thenThrow(const AppException('EMAIL_IN_USE', 'An account with this email already exists', status: 409));
       final c = RegisterCubit(repo);
       await c.submit(name: 'A', email: 'a@b.co', password: 'Passw0rd1');
       expect(c.state.error, contains('already exists'));

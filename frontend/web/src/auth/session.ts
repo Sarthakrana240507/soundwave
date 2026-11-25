@@ -35,7 +35,7 @@ export const session = {
   },
   async register(input: { email: string; password: string; displayName: string }) {
     try {
-      return (await http.post<Envelope<{ user: User; verificationEmailSent: boolean }>>('/auth/register', input)).data.data;
+      return (await http.post<Envelope<{ user: User; verificationEmailSent: boolean; demoInboxUrl?: string }>>('/auth/register', input)).data.data;
     } catch (e) {
       throw toApiError(e);
     }
