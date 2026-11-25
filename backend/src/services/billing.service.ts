@@ -59,6 +59,12 @@ function safeUrl(url: unknown): string {
 export const billingService = {
   configured: () => !!env.STRIPE_SECRET_KEY,
 
+  /** Which plan a Stripe price id belongs to (from server config), or undefined if it is not one of ours. */
+  planForPrice(priceId: string | undefined): PaidPlan | undefined {
+    if (!priceId) return undefined;
+    return (['premium', 'family', 'student'] as const).find((p) => priceFor(p) === priceId);
+  },
+
   /** Plans that can really be bought right now. Clients enable "Subscribe" from this, so it never promises what would fail. */
   availablePlans(): PaidPlan[] {
     if (!env.STRIPE_SECRET_KEY || !env.CHECKOUT_SUCCESS_URL || !env.CHECKOUT_CANCEL_URL) return [];

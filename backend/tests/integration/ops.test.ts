@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { env } from '../../src/config/env.js';
 import { runMaintenance } from '../../src/jobs/maintenance.js';
 import { Artist, AuditLog, ListeningHistory, Notification, RefreshToken, Report, Song, Subscription, User } from '../../src/models/index.js';
 import { tokenService } from '../../src/services/token.service.js';
@@ -42,6 +43,54 @@ describe('payment webhooks', () => {
     const me = await request(app).get('/api/v1/subscriptions/me').set(u.auth);
     expect(me.body.data).toMatchObject({ plan: 'premium', entitlements: { offlineDownloads: true }, subscription: { status: 'active', provider: 'stripe' } });
     expect(await Notification.countDocuments({ userId: u.user._id, type: 'system' })).toBe(1);
+  });
+
+  describe('how real Stripe describes a subscription', () => {
+    const mutableEnv = env as unknown as Record<string, string | undefined>;
+    const raw = (userId: unknown, object: Record<string, unknown>, id = 'evt_real') => JSON.stringify({
+      id, type: 'customer.subscription.updated', created: Math.floor(Date.now() / 1000),
+      data: { object: { id: 'sub_real', customer: 'cus_real', status: 'active', metadata: { userId: String(userId), plan: 'premium' }, ...object } },
+    });
+
+    it('reads the billing period from the subscription items (newer API versions have no top-level current_period_end)', async () => {
+      const u = await makeUser();
+      const end = Math.floor(Date.now() / 1000) + 30 * 86400;
+      expect((await hook(raw(u.user._id, { items: { data: [{ current_period_end: end - 100 }, { current_period_end: end }] } }))).body.handled).toBe(true);
+      const sub = await Subscription.findOne({ providerSubscriptionId: 'sub_real' });
+      expect(sub?.currentPeriodEnd?.getTime()).toBe(end * 1000);
+    });
+
+    it('follows the price, not the checkout metadata, when the customer switches plan in the billing portal', async () => {
+      const u = await makeUser();
+      const before = { f: mutableEnv.STRIPE_PRICE_FAMILY, p: mutableEnv.STRIPE_PRICE_PREMIUM };
+      Object.assign(mutableEnv, { STRIPE_PRICE_FAMILY: 'price_family_live', STRIPE_PRICE_PREMIUM: 'price_premium_live' });
+      try {
+        // metadata still says "premium" (it was written at checkout), but the subscription now carries the family price
+        const res = await hook(raw(u.user._id, { items: { data: [{ price: { id: 'price_family_live' }, current_period_end: Math.floor(Date.now() / 1000) + 86400 }] } }));
+        expect(res.body).toMatchObject({ handled: true, plan: 'family' });
+        expect((await User.findById(u.user._id))?.plan).toBe('family');
+        expect((await Subscription.findOne({ providerSubscriptionId: 'sub_real' }))?.plan).toBe('family');
+      } finally {
+        Object.assign(mutableEnv, { STRIPE_PRICE_FAMILY: before.f, STRIPE_PRICE_PREMIUM: before.p });
+      }
+    });
+
+    it('acknowledges but ignores a subscription whose plan cannot be determined (no 5xx, so Stripe does not retry forever)', async () => {
+      const u = await makeUser();
+      const body = raw(u.user._id, { metadata: { userId: String(u.user._id) }, items: { data: [{ price: { id: 'price_not_ours' } }] } });
+      expect((await hook(body)).body).toMatchObject({ handled: false, reason: 'unknown_plan' });
+      expect((await User.findById(u.user._id))?.plan).toBe('free');
+    });
+
+    it('accepts a header with several v1 signatures if any matches (secret rotation), and rejects it if none do', async () => {
+      const u = await makeUser();
+      const body = raw(u.user._id, {});
+      const t = Math.floor(Date.now() / 1000);
+      const v1 = (secret: string) => createHmac('sha256', secret).update(`${t}.${body}`).digest('hex');
+      expect((await hook(body, `t=${t},v1=${v1('old-rolled-secret-old-rolled-secret')},v1=${v1(SECRET)}`)).status).toBe(200);
+      expect((await hook(body, `t=${t},v1=${v1(SECRET)},v1=${v1('old-rolled-secret-old-rolled-secret')},v0=ignored`)).status).toBe(200);
+      expect((await hook(raw(u.user._id, {}, 'evt_other'), `t=${t},v1=${v1('wrong-one-wrong-one-wrong-one')},v1=${v1('another-wrong-another-wrong')}`)).status).toBe(400);
+    });
   });
 
   it('is idempotent for redelivered events and ignores out-of-order older ones', async () => {

@@ -10,15 +10,19 @@ import { notify } from './notification.service.js';
 
 const TOLERANCE_SEC = 300;
 
-/** Stripe-compatible scheme: header `t=<unix>,v1=<hex hmac-sha256(secret, "t.rawBody")>`. Rejects replays outside the tolerance. */
+/**
+ * Stripe's scheme: header `t=<unix>,v1=<hex hmac-sha256(secret, "t.rawBody")>`. While a webhook secret is being rolled, Stripe signs with
+ * both the old and the new secret and sends several `v1=` entries, so the signature is valid if ANY of them matches. Rejects replays
+ * outside the tolerance.
+ */
 export function verifyWebhookSignature(raw: Buffer, header: string | undefined, secret: string, nowSec = Math.floor(Date.now() / 1000)): boolean {
   if (!header) return false;
-  const parts = Object.fromEntries(header.split(',').map((p) => p.split('=', 2) as [string, string]));
-  const t = Number(parts.t);
-  if (!Number.isInteger(t) || !parts.v1 || Math.abs(nowSec - t) > TOLERANCE_SEC) return false;
+  const pairs = header.split(',').map((p) => p.trim().split('=', 2) as [string, string]);
+  const t = Number(pairs.find(([k]) => k === 't')?.[1]);
+  const given = pairs.filter(([k, v]) => k === 'v1' && v).map(([, v]) => Buffer.from(v));
+  if (!Number.isInteger(t) || !given.length || Math.abs(nowSec - t) > TOLERANCE_SEC) return false;
   const expected = Buffer.from(createHmac('sha256', secret).update(`${t}.`).update(raw).digest('hex'));
-  const given = Buffer.from(parts.v1);
-  return expected.length === given.length && timingSafeEqual(expected, given);
+  return given.some((g) => g.length === expected.length && timingSafeEqual(expected, g));
 }
 
 const eventSchema = z.object({
@@ -30,8 +34,10 @@ const eventSchema = z.object({
       id: z.string().min(1).max(100),
       customer: z.string().min(1).max(100).optional(),
       status: z.string(),
+      // Older Stripe API versions put the billing period on the subscription; newer ones (2025-03-31 "basil" onwards) only on its items.
       current_period_end: z.number().int().optional(),
-      metadata: z.object({ userId: z.string().regex(/^[a-f\d]{24}$/i), plan: z.enum(['premium', 'family', 'student']) }),
+      items: z.object({ data: z.array(z.object({ current_period_end: z.number().int().optional(), price: z.object({ id: z.string() }).optional() })) }).optional(),
+      metadata: z.object({ userId: z.string().regex(/^[a-f\d]{24}$/i), plan: z.enum(['premium', 'family', 'student']).optional() }),
     }),
   }),
 });
@@ -79,8 +85,14 @@ export const subscriptionService = {
     const user = await User.findOne({ _id: obj.metadata.userId, status: { $ne: 'deleted' } }).select('_id plan').lean();
     if (!user) return { handled: false, reason: 'unknown_user' }; // 200 so the provider doesn't retry forever
 
+    // The plan is what the subscription's PRICE says (it changes if the customer switches plan in Stripe's billing portal); the
+    // metadata written at checkout is only the fallback for prices this server does not know.
+    const paidPlan = billingService.planForPrice(obj.items?.data[0]?.price?.id) ?? obj.metadata.plan;
+    if (!paidPlan) return { handled: false, reason: 'unknown_plan' };
+    const periodEndSec = obj.current_period_end ?? Math.max(0, ...(obj.items?.data ?? []).map((i) => i.current_period_end ?? 0));
+
     const eventAt = new Date(created * 1000);
-    const next = type.endsWith('deleted') ? { plan: 'free' as Plan, status: 'canceled' as const } : toPlan(obj.status, obj.metadata.plan);
+    const next = type.endsWith('deleted') ? { plan: 'free' as Plan, status: 'canceled' as const } : toPlan(obj.status, paidPlan);
 
     // Atomic idempotency + ordering guard: only apply if this event is new and not older than the last one applied.
     const filter = { provider: 'stripe' as const, providerSubscriptionId: obj.id };
@@ -92,7 +104,7 @@ export const subscriptionService = {
       await Subscription.findOneAndUpdate(
         filter,
         {
-          $set: { userId: user._id, plan: obj.metadata.plan, ...(obj.customer ? { providerCustomerId: obj.customer } : {}), status: next.status, currentPeriodEnd: obj.current_period_end ? new Date(obj.current_period_end * 1000) : undefined, lastEventAt: eventAt },
+          $set: { userId: user._id, plan: paidPlan, ...(obj.customer ? { providerCustomerId: obj.customer } : {}), status: next.status, currentPeriodEnd: periodEndSec ? new Date(periodEndSec * 1000) : undefined, lastEventAt: eventAt },
           $push: { processedEventIds: { $each: [eventId], $slice: -50 } },
         },
         { upsert: true },
