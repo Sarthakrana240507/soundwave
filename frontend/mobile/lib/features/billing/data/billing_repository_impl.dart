@@ -9,14 +9,16 @@ class BillingRepositoryImpl implements BillingRepository {
 
   @override
   Future<List<PlanInfo>> plans() async => [
-        for (final p in (await _api.get<List<dynamic>>('/subscriptions/plans')).data)
-          PlanInfo(
-            id: (p as Map<String, dynamic>)['id'] as String,
-            label: p['label'] as String,
-            priceMonthlyUsd: p['priceMonthlyUsd'] as num,
-            entitlements: entitlementsFrom(p['entitlements'] as Map<String, dynamic>),
-          ),
-      ];
+    for (final p in (await _api.get<List<dynamic>>('/subscriptions/plans')).data)
+      PlanInfo(
+        id: (p as Map<String, dynamic>)['id'] as String,
+        label: p['label'] as String,
+        priceMonthlyUsd: p['priceMonthlyUsd'] as num,
+        priceMonthly: p['priceMonthly'] as num?,
+        currency: p['currency'] as String? ?? 'USD',
+        entitlements: entitlementsFrom(p['entitlements'] as Map<String, dynamic>),
+      ),
+  ];
 
   @override
   Future<MySubscription> me() async {
@@ -27,24 +29,32 @@ class BillingRepositoryImpl implements BillingRepository {
       checkoutPlans: ((d['checkoutPlans'] as List?) ?? const []).cast<String>(),
       status: sub?['status'] as String?,
       currentPeriodEnd: DateTime.tryParse(sub?['currentPeriodEnd'] as String? ?? ''),
+      manage: (d['billing'] as Map<String, dynamic>?)?['manage'] as String? ?? 'portal',
+      cancelsAtPeriodEnd: sub?['cancelsAtPeriodEnd'] as bool? ?? false,
     );
   }
 
   @override
-  Future<Uri> checkout(String plan) async => Uri.parse(((await _api.post<Map<String, dynamic>>('/subscriptions/checkout', body: {'plan': plan})).data)['url'] as String);
+  Future<void> cancel() async {
+    await _api.post<Map<String, dynamic>>('/subscriptions/cancel', body: const {});
+  }
+
+  @override
+  Future<Uri> checkout(String plan) async =>
+      Uri.parse(((await _api.post<Map<String, dynamic>>('/subscriptions/checkout', body: {'plan': plan})).data)['url'] as String);
 
   @override
   Future<Uri> portal() async => Uri.parse(((await _api.post<Map<String, dynamic>>('/subscriptions/portal', body: const {})).data)['url'] as String);
 }
 
 PlanEntitlements entitlementsFrom(Map<String, dynamic> e) => PlanEntitlements(
-      offlineDownloads: e['offlineDownloads'] as bool? ?? false,
-      highQuality: e['maxAudioQuality'] == 'high',
-      skipsPerHour: (e['skipsPerHour'] as num?)?.toInt(),
-      showAds: e['showAds'] as bool? ?? true,
-      exclusiveContent: e['exclusiveContent'] as bool? ?? false,
-      hostRooms: e['listeningRoomsHost'] as bool? ?? false,
-    );
+  offlineDownloads: e['offlineDownloads'] as bool? ?? false,
+  highQuality: e['maxAudioQuality'] == 'high',
+  skipsPerHour: (e['skipsPerHour'] as num?)?.toInt(),
+  showAds: e['showAds'] as bool? ?? true,
+  exclusiveContent: e['exclusiveContent'] as bool? ?? false,
+  hostRooms: e['listeningRoomsHost'] as bool? ?? false,
+);
 
 class SystemUrlOpener implements UrlOpener {
   const SystemUrlOpener();

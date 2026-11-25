@@ -10,9 +10,13 @@ import 'package:soundwave_mobile/features/billing/presentation/bloc/premium_cubi
 import 'package:soundwave_mobile/features/profile/presentation/pages/account_pages.dart';
 import 'package:soundwave_mobile/theme/app_theme.dart';
 
-
 const free = PlanInfo(id: 'free', label: 'Free', priceMonthlyUsd: 0, entitlements: PlanEntitlements(skipsPerHour: 6));
-const premium = PlanInfo(id: 'premium', label: 'Premium', priceMonthlyUsd: 9.99, entitlements: PlanEntitlements(offlineDownloads: true, highQuality: true, showAds: false, hostRooms: true));
+const premium = PlanInfo(
+  id: 'premium',
+  label: 'Premium',
+  priceMonthlyUsd: 9.99,
+  entitlements: PlanEntitlements(offlineDownloads: true, highQuality: true, showAds: false, hostRooms: true),
+);
 const family = PlanInfo(id: 'family', label: 'Family', priceMonthlyUsd: 14.99, entitlements: PlanEntitlements(offlineDownloads: true, showAds: false));
 
 class FakeBilling implements BillingRepository {
@@ -22,9 +26,11 @@ class FakeBilling implements BillingRepository {
   Uri checkoutUrl = Uri.parse('https://checkout.stripe.com/c/pay/cs_1');
   Uri portalUrl = Uri.parse('https://billing.stripe.com/p/session/x');
   final List<String> calls = [];
+  List<PlanInfo> planList = const [free, premium, family];
+  Object? cancelError;
 
   @override
-  Future<List<PlanInfo>> plans() async => const [free, premium, family];
+  Future<List<PlanInfo>> plans() async => planList;
   @override
   Future<MySubscription> me() async => mine;
   @override
@@ -32,6 +38,20 @@ class FakeBilling implements BillingRepository {
     calls.add('checkout:$plan');
     if (checkoutError != null) throw checkoutError!;
     return checkoutUrl;
+  }
+
+  @override
+  Future<void> cancel() async {
+    calls.add('cancel');
+    if (cancelError != null) throw cancelError!;
+    mine = MySubscription(
+      plan: mine.plan,
+      checkoutPlans: mine.checkoutPlans,
+      status: mine.status,
+      currentPeriodEnd: mine.currentPeriodEnd,
+      manage: 'cancel',
+      cancelsAtPeriodEnd: true,
+    );
   }
 
   @override
@@ -108,7 +128,7 @@ void main() {
       final c = make();
       await c.load();
       await c.subscribe('premium');
-      expect(c.state.notice, contains('Manage billing'));
+      expect(c.state.notice, contains('Manage it from its plan card'));
     });
 
     test('a browser that cannot be launched is reported', () async {
@@ -130,6 +150,28 @@ void main() {
       gate.complete();
       await Future.wait([a, b]);
       expect(slow.calls.where((x) => x.startsWith('checkout')), hasLength(1));
+    });
+
+    test('cancel stops renewal, re-reads the subscription, and says the plan runs to the end of the period', () async {
+      repo.mine = MySubscription(plan: 'premium', status: 'active', currentPeriodEnd: DateTime.utc(2030), manage: 'cancel');
+      final c = make();
+      await c.load();
+      await c.cancelSubscription();
+      expect(repo.calls, ['cancel']);
+      expect(c.state.me!.cancelsAtPeriodEnd, isTrue);
+      expect(c.state.me!.plan, 'premium'); // the plan itself only changes when the server says so
+      expect(c.state.notice, contains('stays active until the end of the paid period'));
+      expect(c.state.busy, isNull);
+    });
+
+    test('a failed cancel is explained and leaves the subscription alone; taps while cancelling are ignored', () async {
+      repo.mine = MySubscription(plan: 'premium', status: 'active', manage: 'cancel');
+      repo.cancelError = const AppException('PAYMENT_PROVIDER_ERROR', 'We could not start the payment. Try again shortly.', status: 502);
+      final c = make();
+      await c.load();
+      await c.cancelSubscription();
+      expect(c.state.notice, contains('Try again shortly'));
+      expect(c.state.me!.cancelsAtPeriodEnd, isFalse);
     });
 
     test('manage billing opens the portal', () async {
@@ -176,7 +218,14 @@ void main() {
   });
 
   test('parsing /subscriptions/me and plans', () {
-    final e = entitlementsFrom({'offlineDownloads': true, 'maxAudioQuality': 'high', 'skipsPerHour': null, 'showAds': false, 'exclusiveContent': true, 'listeningRoomsHost': true});
+    final e = entitlementsFrom({
+      'offlineDownloads': true,
+      'maxAudioQuality': 'high',
+      'skipsPerHour': null,
+      'showAds': false,
+      'exclusiveContent': true,
+      'listeningRoomsHost': true,
+    });
     expect(e.perks, ['High audio quality', 'Unlimited skips', 'Ad-free', 'Offline downloads', 'Premium-only tracks', 'Host listening rooms']);
     expect(entitlementsFrom({}).perks.first, 'Standard audio quality');
   });
@@ -186,15 +235,18 @@ void main() {
       t.view.physicalSize = const Size(800, 2600);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      await t.pumpWidget(BlocProvider(
-        create: (_) => PremiumCubit(repo, opener)..load(),
-        child: MaterialApp(theme: AppTheme.dark(), home: const PremiumView()),
-      ));
+      await t.pumpWidget(
+        BlocProvider(
+          create: (_) => PremiumCubit(repo, opener)..load(),
+          child: MaterialApp(theme: AppTheme.dark(), home: const PremiumView()),
+        ),
+      );
       await t.pump();
       await t.pump(const Duration(milliseconds: 50));
     }
 
-    FilledButton buttonIn(WidgetTester t, String planLabel) => t.widget<FilledButton>(find.descendant(of: find.widgetWithText(Card, planLabel), matching: find.byType(FilledButton)));
+    FilledButton buttonIn(WidgetTester t, String planLabel) =>
+        t.widget<FilledButton>(find.descendant(of: find.widgetWithText(Card, planLabel), matching: find.byType(FilledButton)));
 
     testWidgets('Subscribe is live only for plans the server can sell; others say "Not available yet"', (t) async {
       await open(t);
@@ -226,6 +278,45 @@ void main() {
       await t.tap(find.text('Manage billing'));
       await t.pump();
       expect(opener.opened.single.host, 'billing.stripe.com');
+    });
+
+    testWidgets('with Razorpay: prices are in rupees and a subscriber gets Cancel subscription, not a portal', (t) async {
+      repo.planList = const [
+        PlanInfo(id: 'free', label: 'Free', priceMonthlyUsd: 0, priceMonthly: 0, currency: 'INR', entitlements: PlanEntitlements(skipsPerHour: 6)),
+        PlanInfo(
+          id: 'premium',
+          label: 'Premium',
+          priceMonthlyUsd: 9.99,
+          priceMonthly: 119,
+          currency: 'INR',
+          entitlements: PlanEntitlements(offlineDownloads: true),
+        ),
+      ];
+      repo.mine = MySubscription(
+        plan: 'premium',
+        checkoutPlans: const ['premium'],
+        status: 'active',
+        currentPeriodEnd: DateTime.utc(2030, 1, 1),
+        manage: 'cancel',
+      );
+      await open(t);
+      expect(find.text('\u20B9119/mo'), findsOneWidget);
+      expect(find.textContaining(r'$'), findsNothing);
+      expect(find.text('Manage billing'), findsNothing);
+      await t.tap(find.text('Cancel subscription'));
+      await t.pumpAndSettle();
+      expect(find.text('Stop renewing?'), findsOneWidget);
+      expect(find.textContaining('until 2030-01-01'), findsOneWidget);
+      await t.tap(find.text('Keep plan')); // declining does nothing
+      await t.pumpAndSettle();
+      expect(repo.calls, isNot(contains('cancel')));
+      await t.tap(find.text('Cancel subscription'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Cancel subscription'));
+      await t.pumpAndSettle();
+      expect(repo.calls, contains('cancel'));
+      expect(find.text('Ends 2030-01-01'), findsOneWidget); // the button is replaced once cancellation is scheduled
+      expect(find.text('Cancel subscription'), findsNothing);
     });
 
     testWidgets('an overdue payment is flagged', (t) async {

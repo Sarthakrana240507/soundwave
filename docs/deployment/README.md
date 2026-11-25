@@ -12,7 +12,7 @@ This guide takes you from a clean server to a running stack, and says plainly wh
 | The three Docker images, the nginx `/api` proxy and SPA fallback, the API container (starts against a real MongoDB, `/health/ready`, non-root, exits 0 on SIGTERM), and the Compose file (valid with a full environment, refuses an empty one) | **Run in CI on every push** (GitHub Actions, all jobs green on the first full run) |
 | A full `docker compose up` of the whole stack (MongoDB with auth, Redis with a password, API, web and admin together): ready through the web proxy with MongoDB and Redis both connected, admin reaches the same API, MongoDB/Redis/API ports not exposed to the host, and the API recovers after a restart | **Run in CI on every push** (it found and fixed a real start-up crash) |
 | S3-compatible storage driver | Tested end to end (upload, Range streaming, delete, outage handling) against an in-process **fake** S3; **not** run against a real bucket |
-| Real Firebase sign-in, Stripe checkout and webhooks, SMTP, push (FCM), APNs | **Not verified**: they need your credentials. The code paths exist and report "not configured" instead of faking success |
+| Real Razorpay/Stripe checkout and webhooks, SMTP, APNs | **Not verified**: they need your credentials. The code paths exist and report "not configured" instead of faking success |
 | Android release build and signing, iOS build | **Not done** (see "Mobile apps") |
 
 ## Topology
@@ -40,7 +40,7 @@ Internet ──► TLS terminator / load balancer (you provide)
 ## 1. Accounts you need
 
 1. **Firebase project** (Authentication): enable Email/Password and, if you want it, Google. Create a *web app* in the project and copy its config. Create a **service account** key (Project settings → Service accounts) and keep that JSON secret.
-2. **Stripe** (only if you want paid plans): create one recurring Price per plan (Premium, Family, Student), then a webhook endpoint (step 4).
+2. **Razorpay** (India) or **Stripe** (only if you want paid plans): one recurring plan per tier (Premium, Family, Student), then a webhook endpoint (step 4).
 3. **SMTP** (optional but recommended): without it, verification and password-reset emails are not sent.
 
 ## 2. Configure
@@ -59,7 +59,7 @@ Fill in `docker/.env` (git-ignored):
 | `FIREBASE_SERVICE_ACCOUNT_BASE64` | `base64 -i serviceAccount.json \| tr -d '\n'` |
 | `VITE_FIREBASE_*` | The Firebase *web app* config. These are public identifiers, compiled into the JavaScript |
 | `SMTP_*` | Your mail provider |
-| `STRIPE_*`, `PAYMENT_WEBHOOK_SECRET`, `CHECKOUT_*`, `BILLING_RETURN_URL` | Stripe dashboard (step 4) |
+| `RAZORPAY_*`, or `STRIPE_*` + `PAYMENT_WEBHOOK_SECRET` + `CHECKOUT_*` + `BILLING_RETURN_URL` | Razorpay / Stripe dashboard (step 4) |
 
 Compose refuses to start if a required secret is missing. Leave optional values blank to keep a feature off: blank means "not set", and the API will answer `503 … not configured` for that feature rather than pretending.
 
@@ -81,12 +81,24 @@ Sign in to the admin studio at `PUBLIC_ADMIN_URL`. (Existing sessions pick up th
 Optional demo content (synthetic CC0 audio, **not for production data**):
 `docker compose -f docker/docker-compose.yml exec api node dist/scripts/seed.js`
 
-## 4. Stripe
+## 4. Payments
+
+SoundWave sells subscriptions through **Razorpay** (India: INR, UPI AutoPay, cards, netbanking) or **Stripe** (where Stripe is available). `PAYMENT_PROVIDER` picks one; left blank it uses Razorpay if its keys are set, else Stripe, else payments stay off (the apps say "not available yet" instead of faking it). Plans change **only** when a verified webhook arrives (idempotent, out-of-order safe).
+
+### Razorpay (default for India)
+
+1. In the Razorpay dashboard (start in **Test mode**) generate API keys. Put `RAZORPAY_KEY_ID` (`rzp_test_…`) and `RAZORPAY_KEY_SECRET` in `docker/.env`.
+2. Create three monthly **Plans** in INR: Premium ₹119, Family ₹179, Student ₹59 (the amounts the apps display, from `entitlement.service.ts`; if you change one, change it in both places). Put their ids (`plan_…`) in `RAZORPAY_PLAN_PREMIUM`, `RAZORPAY_PLAN_FAMILY`, `RAZORPAY_PLAN_STUDENT`. Or let `cd backend && npx tsx tests/e2e/razorpay-live.ts` create the test plans for you.
+3. Add a webhook (Dashboard → Account & Settings → Webhooks) with URL `https://<PUBLIC_WEB_URL>/api/v1/webhooks/razorpay`, a secret you invent (≥16 characters, put it in `RAZORPAY_WEBHOOK_SECRET`) and the events `subscription.authenticated`, `.activated`, `.charged`, `.pending`, `.halted`, `.cancelled`, `.completed`, `.paused`, `.resumed`, `.updated`.
+4. How it behaves: "Subscribe" creates a Razorpay Subscription and sends the customer to its hosted page; the plan switches on once Razorpay reports it `active`. There is **no customer billing portal** in Razorpay, so the apps offer **Cancel subscription** (stops renewal; the plan runs to the end of the paid period). A failed charge keeps access during Razorpay's retries (`pending`), and `halted`/`cancelled`/`completed` drop the user to Free. Razorpay's webhook signature has **no timestamp**, so replays are blocked by event-id idempotency and ordering instead.
+5. **Going live** needs Razorpay account activation (KYC) and live keys; recurring UPI mandates have their own limits and notification rules (see Razorpay's documentation). Nothing here has been run against live mode.
+
+### Stripe (optional)
 
 1. Create three recurring Prices and put their ids in `STRIPE_PRICE_PREMIUM`, `STRIPE_PRICE_FAMILY`, `STRIPE_PRICE_STUDENT`. A plan with no price id shows as "Not available yet" in the apps.
 2. Add a webhook endpoint `https://<PUBLIC_WEB_URL>/api/v1/webhooks/payments` for the events `customer.subscription.created`, `.updated`, `.deleted`. Put its signing secret in `PAYMENT_WEBHOOK_SECRET` (≥16 characters).
 3. Set `STRIPE_SECRET_KEY`, and the redirect pages you control: `CHECKOUT_SUCCESS_URL`, `CHECKOUT_CANCEL_URL`, `BILLING_RETURN_URL`.
-4. Plans change **only** when a signed webhook arrives (replay-protected, idempotent, out-of-order safe). Test in Stripe's test mode first; this integration has not been exercised against Stripe.
+4. Test in Stripe's test mode first; this integration has not been exercised against Stripe (`tests/e2e/stripe-live.ts` exists for when you have a test key).
 
 ## 5. Operations
 

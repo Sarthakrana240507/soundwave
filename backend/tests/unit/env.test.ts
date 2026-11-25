@@ -51,6 +51,16 @@ describe('environment loading', () => {
     expect(() => loadEnv({ ...base, STORAGE_DRIVER: 'ftp' })).toThrow();
   });
 
+  it('Razorpay keys come as a pair, and PAYMENT_PROVIDER cannot name a provider that has no credentials', () => {
+    expect(loadEnv({ ...base }).RAZORPAY_KEY_ID).toBeUndefined();
+    expect(() => loadEnv({ ...base, RAZORPAY_KEY_ID: 'rzp_test_abcdefgh' })).toThrow(/both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET/);
+    expect(loadEnv({ ...base, RAZORPAY_KEY_ID: 'rzp_test_abcdefgh', RAZORPAY_KEY_SECRET: 'secretsecret' }).RAZORPAY_KEY_ID).toBe('rzp_test_abcdefgh');
+    expect(() => loadEnv({ ...base, PAYMENT_PROVIDER: 'razorpay' })).toThrow(/PAYMENT_PROVIDER=razorpay needs/);
+    expect(() => loadEnv({ ...base, PAYMENT_PROVIDER: 'stripe' })).toThrow(/PAYMENT_PROVIDER=stripe needs/);
+    expect(() => loadEnv({ ...base, RAZORPAY_KEY_ID: 'rzp_test_abcdefgh', RAZORPAY_KEY_SECRET: 'secretsecret', RAZORPAY_WEBHOOK_SECRET: 'short' })).toThrow(/RAZORPAY_WEBHOOK_SECRET/);
+    expect(loadEnv({ ...base, PAYMENT_PROVIDER: '', RAZORPAY_KEY_ID: '', RAZORPAY_PLAN_PREMIUM: '' }).PAYMENT_PROVIDER).toBeUndefined(); // blanks are unset
+  });
+
   it('TRUST_PROXY defaults to one proxy (nginx) and rejects nonsense', () => {
     expect(loadEnv(base).TRUST_PROXY).toBe(1);
     expect(loadEnv({ ...base, TRUST_PROXY: '2' }).TRUST_PROXY).toBe(2);

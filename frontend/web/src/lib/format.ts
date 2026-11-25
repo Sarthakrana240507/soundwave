@@ -23,6 +23,13 @@ export const gradientFor = (seed: string) => {
   return `linear-gradient(135deg, hsl(${h % 360} 70% 45%), hsl(${(h + 60) % 360} 70% 35%))`;
 };
 
+/** A plan's monthly price in its own currency: ₹119 or $9.99. Falls back to the USD field for servers that do not send `priceMonthly`. */
+export const formatPlanPrice = (p: { priceMonthlyUsd: number; priceMonthly?: number; currency?: 'INR' | 'USD' }): string => {
+  const currency = p.currency ?? 'USD';
+  const amount = p.priceMonthly ?? p.priceMonthlyUsd;
+  return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency, minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 }).format(amount);
+};
+
 /** Black or white, whichever reads better on a `#rrggbb` background (WCAG relative luminance). Falls back to white. */
 export const readableOn = (hex: string): string => {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());

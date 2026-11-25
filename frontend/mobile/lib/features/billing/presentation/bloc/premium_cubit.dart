@@ -10,15 +10,29 @@ class PremiumState extends Equatable {
   final MySubscription? me;
   final bool loading;
   final AppException? error;
+
   /// Plan id (or 'portal') whose request is in flight.
   final String? busy;
   final String? notice;
   final int noticeId;
 
-  PremiumState copyWith({List<PlanInfo>? plans, MySubscription? me, bool? loading, AppException? error, bool clearError = false, String? busy, bool clearBusy = false}) => PremiumState(
-        plans: plans ?? this.plans, me: me ?? this.me, loading: loading ?? this.loading, error: clearError ? null : (error ?? this.error),
-        busy: clearBusy ? null : (busy ?? this.busy), notice: notice, noticeId: noticeId,
-      );
+  PremiumState copyWith({
+    List<PlanInfo>? plans,
+    MySubscription? me,
+    bool? loading,
+    AppException? error,
+    bool clearError = false,
+    String? busy,
+    bool clearBusy = false,
+  }) => PremiumState(
+    plans: plans ?? this.plans,
+    me: me ?? this.me,
+    loading: loading ?? this.loading,
+    error: clearError ? null : (error ?? this.error),
+    busy: clearBusy ? null : (busy ?? this.busy),
+    notice: notice,
+    noticeId: noticeId,
+  );
 
   PremiumState withNotice(String text) => PremiumState(plans: plans, me: me, loading: loading, error: error, busy: busy, notice: text, noticeId: noticeId + 1);
 
@@ -55,11 +69,28 @@ class PremiumCubit extends Cubit<PremiumState> {
         onPlanChanged?.call(me.plan);
         emit(state.withNotice(me.plan == 'free' ? 'Your subscription has ended.' : 'Your plan is now ${me.plan}.'));
       }
-    } catch (_) {/* next resume retries */}
+    } catch (_) {
+      /* next resume retries */
+    }
   }
 
   Future<void> subscribe(String plan) => _go(plan, () => _repo.checkout(plan));
   Future<void> manageBilling() => _go('portal', _repo.portal);
+
+  /// Stops renewal (providers without a billing portal). The plan itself is unchanged until the server says so.
+  Future<void> cancelSubscription() async {
+    if (state.busy != null) return;
+    emit(state.copyWith(busy: 'cancel'));
+    try {
+      await _repo.cancel();
+      emit(state.copyWith(me: await _repo.me()));
+      emit(state.withNotice('Renewal cancelled. Your plan stays active until the end of the paid period.'));
+    } catch (e) {
+      emit(state.withNotice(AppException.from(e).message));
+    } finally {
+      emit(state.copyWith(clearBusy: true));
+    }
+  }
 
   Future<void> _go(String key, Future<Uri> Function() getUrl) async {
     if (state.busy != null) return;
@@ -71,11 +102,13 @@ class PremiumCubit extends Cubit<PremiumState> {
       if (!await _opener.open(url)) throw const AppException('CANNOT_OPEN', "Couldn't open the browser to complete the payment.");
     } catch (e) {
       final err = AppException.from(e);
-      emit(state.withNotice(switch (err.code) {
-        'PAYMENTS_NOT_CONFIGURED' || 'PLAN_UNAVAILABLE' => "Payments aren't available yet. Please check back soon.",
-        'ALREADY_SUBSCRIBED' => 'You already have a subscription. Use "Manage billing".',
-        _ => err.message,
-      }));
+      emit(
+        state.withNotice(switch (err.code) {
+          'PAYMENTS_NOT_CONFIGURED' || 'PLAN_UNAVAILABLE' => "Payments aren't available yet. Please check back soon.",
+          'ALREADY_SUBSCRIBED' => 'You already have a subscription. Manage it from its plan card.',
+          _ => err.message,
+        }),
+      );
     } finally {
       emit(state.copyWith(clearBusy: true));
     }

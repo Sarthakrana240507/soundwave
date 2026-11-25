@@ -107,7 +107,9 @@ export const razorpayService = {
     creds();
     const sub = await Subscription.findOne({ userId, provider: 'razorpay', status: { $in: ['active', 'past_due'] }, providerSubscriptionId: { $exists: true } }).sort({ updatedAt: -1 }).lean();
     if (!sub?.providerSubscriptionId) throw new AppError(404, 'NO_BILLING_ACCOUNT', 'You do not have a paid subscription to cancel');
+    if (sub.cancelRequestedAt) return { cancelsAt: sub.currentPeriodEnd ?? null }; // already scheduled: answering again is harmless and avoids a pointless provider call
     await rzp('POST', `/v1/subscriptions/${sub.providerSubscriptionId}/cancel`, { cancel_at_cycle_end: 1 });
+    await Subscription.updateOne({ _id: sub._id }, { $set: { cancelRequestedAt: new Date() } }); // remembered only so the apps stop offering "cancel"
     return { cancelsAt: sub.currentPeriodEnd ?? null };
   },
 };

@@ -9,6 +9,7 @@ const schema = new Schema(
     providerSubscriptionId: { type: String },
     providerCustomerId: { type: String }, // lets us open the provider's billing portal; learned from verified webhooks only
     currentPeriodEnd: Date,
+    cancelRequestedAt: Date, // the customer asked to stop renewal; the plan runs to the end of the paid period
     checkoutUrl: String, // pending checkouts only: lets a double tap reuse the same hosted page instead of creating a second subscription
     // Provider webhook event ids already applied (idempotent webhook processing).
     processedEventIds: [{ type: String }],

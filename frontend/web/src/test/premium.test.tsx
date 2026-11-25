@@ -2,15 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api';
 
 const ent = (o: object = {}) => ({ offlineDownloads: false, maxAudioQuality: 'normal', skipsPerHour: 6, showAds: true, exclusiveContent: false, listeningRoomsHost: false, ...o });
-const PLANS = [
+const USD_PLANS = [
   { id: 'free', label: 'Free', priceMonthlyUsd: 0, entitlements: ent() },
   { id: 'premium', label: 'Premium', priceMonthlyUsd: 9.99, entitlements: ent({ offlineDownloads: true, skipsPerHour: null, showAds: false }) },
   { id: 'family', label: 'Family', priceMonthlyUsd: 14.99, entitlements: ent({ offlineDownloads: true, skipsPerHour: null, showAds: false }) },
 ];
+let PLANS: typeof USD_PLANS = USD_PLANS;
 let me: object;
 
 vi.mock('@/lib/api', async (orig) => {
@@ -78,6 +79,47 @@ describe('Premium page', () => {
     await userEvent.click(manage);
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://billing.stripe.com/p/session/x'));
     expect(send).toHaveBeenCalledWith('post', '/subscriptions/portal', {});
+  });
+
+  describe('with Razorpay (rupees, no billing portal)', () => {
+    afterEach(() => { PLANS = USD_PLANS; });
+    beforeEach(() => {
+      PLANS = USD_PLANS.map((p) => ({ ...p, currency: 'INR', priceMonthly: ({ free: 0, premium: 119, family: 179 } as Record<string, number>)[p.id] })) as typeof USD_PLANS;
+    });
+
+    it('shows prices in rupees', async () => {
+      me = { plan: 'free', entitlements: ent(), checkoutPlans: ['premium'], billing: { provider: 'razorpay', currency: 'INR', manage: 'cancel' }, subscription: null };
+      mount();
+      await screen.findByRole('region', { name: 'Premium' });
+      expect(card('Premium')).toHaveTextContent('₹119');
+      expect(card('Family')).toHaveTextContent('₹179');
+      expect(card('Premium')).not.toHaveTextContent('$');
+    });
+
+    it('a subscriber gets "Cancel subscription" (not a portal), after a confirmation, and is told the plan runs to the period end', async () => {
+      me = { plan: 'premium', entitlements: ent(), checkoutPlans: ['premium'], billing: { provider: 'razorpay', currency: 'INR', manage: 'cancel' }, subscription: { status: 'active', currentPeriodEnd: '2030-01-01T00:00:00.000Z' } };
+      vi.mocked(send).mockResolvedValue({ success: true, data: { cancelsAt: null } } as never);
+      const confirm = vi.spyOn(window, 'confirm');
+      mount();
+      expect(screen.queryByRole('button', { name: 'Manage billing' })).not.toBeInTheDocument();
+      const cancel = await screen.findByRole('button', { name: 'Cancel subscription' });
+      confirm.mockReturnValueOnce(false);
+      await userEvent.click(cancel);
+      expect(send).not.toHaveBeenCalled(); // declined: nothing happens
+      confirm.mockReturnValueOnce(true);
+      await userEvent.click(cancel);
+      await waitFor(() => expect(send).toHaveBeenCalledWith('post', '/subscriptions/cancel', {}));
+      expect(confirm.mock.calls.at(-1)![0]).toMatch(/keep it until/);
+      confirm.mockRestore();
+    });
+
+    it('once cancellation is scheduled the button is replaced by when the plan ends', async () => {
+      me = { plan: 'premium', entitlements: ent(), checkoutPlans: ['premium'], billing: { provider: 'razorpay', currency: 'INR', manage: 'cancel' }, subscription: { status: 'active', currentPeriodEnd: '2030-01-01T00:00:00.000Z', cancelsAtPeriodEnd: true } };
+      mount();
+      const done = await screen.findByRole('button', { name: /^Ends / });
+      expect(done).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Cancel subscription' })).not.toBeInTheDocument();
+    });
   });
 
   it('a comped plan (no paid subscription) just shows "Current plan"', async () => {

@@ -169,6 +169,11 @@ describe('plans, me and cancel (Razorpay)', () => {
     expect(calls.at(-1)).toMatchObject({ url: 'https://api.razorpay.com/v1/subscriptions/sub_Live1/cancel', body: { cancel_at_cycle_end: 1 } });
     expect((await User.findById(u.user._id))?.plan).toBe('premium'); // changes only when the verified webhook says so
     expect((await Subscription.findOne({ providerSubscriptionId: 'sub_Live1' }))?.status).toBe('active');
+    // the apps are told a cancel is scheduled, and asking again does not call the provider a second time
+    expect((await request(app).get('/api/v1/subscriptions/me').set(u.auth)).body.data.subscription).toMatchObject({ status: 'active', cancelsAtPeriodEnd: true });
+    const callsBefore = calls.length;
+    expect((await request(app).post('/api/v1/subscriptions/cancel').set(u.auth)).status).toBe(200);
+    expect(calls).toHaveLength(callsBefore);
   });
 
   it("cancel cannot touch another user's subscription", async () => {
