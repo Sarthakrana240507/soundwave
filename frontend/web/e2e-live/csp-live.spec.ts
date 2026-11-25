@@ -39,3 +39,16 @@ test('real Firebase under the shipped CSP: sign up, sign in, browse; nothing the
   expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
   expect(blocked).toEqual([]);
 });
+
+test('Google sign-in under the shipped CSP: the popup opens on Google\'s account chooser and nothing is blocked (the login itself is manual)', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __csp: string[] }).__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) => (window as unknown as { __csp: string[] }).__csp.push(`${e.violatedDirective} blocked ${e.blockedURI || 'inline'}`));
+  });
+  await page.goto('/login');
+  const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Continue with Google' }).click()]);
+  await popup.waitForURL(/accounts\.google\.com/, { timeout: 30_000 });
+  expect(popup.url()).toContain('client_id=199048171886-'); // our project's OAuth client, so the provider is really enabled
+  expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
+  await popup.close();
+});
