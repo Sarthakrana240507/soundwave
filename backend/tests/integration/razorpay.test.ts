@@ -145,6 +145,15 @@ describe('Razorpay checkout', () => {
   });
 });
 
+describe('demo payments are off by default', () => {
+  it('the imitation Razorpay does not exist, and the apps are told this is not a demo', async () => {
+    expect((await request(app).get('/__demo/razorpay/pay/sub_x')).status).toBe(404);
+    expect((await request(app).post('/__demo/razorpay/v1/subscriptions').send({})).status).toBe(404);
+    const u = await makeUser();
+    expect((await request(app).get('/api/v1/subscriptions/me').set(u.auth)).body.data.billing.demo).toBe(false);
+  });
+});
+
 describe('plans, me and cancel (Razorpay)', () => {
   it('sells in rupees and tells the apps how a plan is managed (there is no portal)', async () => {
     const u = await makeUser();
@@ -152,7 +161,7 @@ describe('plans, me and cancel (Razorpay)', () => {
     expect(plans.find((p: { id: string }) => p.id === 'premium')).toMatchObject({ priceMonthly: 119, currency: 'INR', priceMonthlyUsd: 9.99 });
     const me = (await request(app).get('/api/v1/subscriptions/me').set(u.auth)).body.data;
     expect(me.checkoutPlans.sort()).toEqual(['family', 'premium']);
-    expect(me.billing).toEqual({ provider: 'razorpay', currency: 'INR', manage: 'cancel' });
+    expect(me.billing).toEqual({ demo: false, provider: 'razorpay', currency: 'INR', manage: 'cancel' });
     const portal = await request(app).post('/api/v1/subscriptions/portal').set(u.auth);
     expect(portal.status).toBe(404);
     expect(portal.body.error.code).toBe('NO_PORTAL');

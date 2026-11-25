@@ -77,6 +77,19 @@ class _PremiumViewState extends State<PremiumView> with WidgetsBindingObserver {
               padding: const EdgeInsets.all(16),
               children: [
                 Text('Better sound, no ads, and the full SoundWave experience.', style: TextStyle(color: muted)),
+                if (me?.demo == true)
+                  Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Theme.of(context).colorScheme.primary, width: 2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text(
+                      'Demo payments: purchases are simulated on a practice payment page. No real payment is made and no money moves.',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
                 if (me != null && me.hasBilling && me.currentPeriodEnd != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),

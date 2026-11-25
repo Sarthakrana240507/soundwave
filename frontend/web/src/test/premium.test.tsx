@@ -87,6 +87,19 @@ describe('Premium page', () => {
       PLANS = USD_PLANS.map((p) => ({ ...p, currency: 'INR', priceMonthly: ({ free: 0, premium: 119, family: 179 } as Record<string, number>)[p.id] })) as typeof USD_PLANS;
     });
 
+    it('says so plainly when the payments are a demo', async () => {
+      me = { plan: 'free', entitlements: ent(), checkoutPlans: ['premium'], billing: { demo: true, provider: 'razorpay', currency: 'INR', manage: 'cancel' }, subscription: null };
+      mount();
+      expect(await screen.findByRole('note')).toHaveTextContent(/simulated.*no money moves/i);
+    });
+
+    it('shows no demo notice for real payments', async () => {
+      me = { plan: 'free', entitlements: ent(), checkoutPlans: ['premium'], billing: { demo: false, provider: 'razorpay', currency: 'INR', manage: 'cancel' }, subscription: null };
+      mount();
+      await screen.findByRole('region', { name: 'Premium' });
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    });
+
     it('shows prices in rupees', async () => {
       me = { plan: 'free', entitlements: ent(), checkoutPlans: ['premium'], billing: { provider: 'razorpay', currency: 'INR', manage: 'cancel' }, subscription: null };
       mount();

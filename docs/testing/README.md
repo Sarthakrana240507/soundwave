@@ -6,14 +6,14 @@ What is tested, how to run it, and what is deliberately **not** covered.
 
 | Suite | Command | What it needs | Count at last run |
 |---|---|---|---|
-| Backend (unit + integration) | `cd backend && npm test` | nothing: uses an in-memory MongoDB | 298 |
-| Web unit/component | `cd frontend/web && npm test` | nothing | 45 |
+| Backend (unit + integration) | `cd backend && npm test` | nothing: uses an in-memory MongoDB | 308 |
+| Web unit/component | `cd frontend/web && npm test` | nothing | 47 |
 | Admin unit/component | `cd frontend/admin && npm test` | nothing | 16 |
-| Web browser E2E (incl. axe accessibility audit) | `cd frontend/web && npm run e2e` | Chromium (`npx playwright install chromium`) | 16 |
+| Web browser E2E (incl. axe accessibility audit) | `cd frontend/web && npm run e2e` | Chromium (`npx playwright install chromium`) | 17 |
 | Web browser E2E under the shipped CSP (production build) | `cd frontend/web && npm run e2e:csp` | Chromium | 15 |
 | Admin browser E2E (incl. axe accessibility audit) | `cd frontend/admin && npm run e2e` | Chromium | 15 |
 | Admin browser E2E under the shipped CSP | `cd frontend/admin && npm run e2e:csp` | Chromium | 12 |
-| Flutter unit/BLoC/widget | `cd frontend/mobile && flutter test` | Flutter SDK | 309 (+2 skipped) |
+| Flutter unit/BLoC/widget | `cd frontend/mobile && flutter test` | Flutter SDK | 314 (+2 skipped) |
 | Flutter live contract | see below | a running test backend | 2 |
 | Performance / load (HTTP, and rooms over WebSocket) | `cd backend && npm run perf` · `npm run perf:rooms` | nothing (in-memory MongoDB) | see [performance.md](performance.md) |
 | Static checks | `npm run lint && npm run typecheck` (backend) · `npm run lint` (web, admin) · `flutter analyze` | | all clean |

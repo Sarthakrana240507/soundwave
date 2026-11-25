@@ -51,6 +51,7 @@ export default function Premium() {
   return (
     <div className="mx-auto max-w-screen-lg space-y-8 pt-2">
       <header className="space-y-2"><h1 className="text-4xl font-black tracking-tight">Go Premium</h1><p className="max-w-xl text-muted">Better sound, no ads, and the full SoundWave experience.</p></header>
+      {mine.data?.billing?.demo && <p role="note" className="rounded-xl border-2 border-brand bg-surface px-4 py-3 text-sm font-semibold">Demo payments: purchases here are simulated on a practice payment page. No real payment is made and no money moves.</p>}
       {mine.data && <p role="status" className="rounded-xl bg-surface px-4 py-3 text-sm">Your plan: <b className="capitalize">{mine.data.plan}</b>{mine.data.subscription && <> · {mine.data.subscription.status}{mine.data.subscription.currentPeriodEnd && ` until ${new Date(mine.data.subscription.currentPeriodEnd).toLocaleDateString()}`}</>}</p>}
       <QueryBoundary q={plans} skeleton={<ListSkeleton n={3} />}>
         {(list) => (

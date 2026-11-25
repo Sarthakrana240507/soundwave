@@ -65,6 +65,17 @@ npm run dev              # needs MongoDB (local or Atlas); Redis optional
 npm test                 # uses mongodb-memory-server, no external services
 ```
 
+## Try the purchase flow with no payment account (demo payments)
+
+`PAYMENT_DEMO=true` turns on a built-in **imitation of Razorpay**: Subscribe sends you to a practice payment page (clearly labelled DEMO) where you can simulate a successful or failed payment, then renewals, failed renewals and cancellation. It fills in fake credentials and plans by itself, sells in rupees, and the plan switches on through the **real signed-webhook handler**, so you see the true behaviour (idempotency, ordering, grace period). It simulates money only, never contacts Razorpay, and **the server refuses to start with it in production**.
+
+```bash
+cd backend && PAYMENT_DEMO=true DEMO=1 npx tsx tests/e2e/server.ts   # terminal 1: in-memory data, fake sign-in, demo payments
+cd frontend/web && VITE_E2E=true npm run dev                          # terminal 2: open the app, Premium page
+```
+
+It is a demo, not a model of Razorpay: it proves our code, not that Razorpay accepts it (that needs the real test keys, see the deployment guide).
+
 ## Flutter live test (rooms)
 
 `frontend/mobile/test/live/rooms_live_test.dart` runs the real socket gateway and room logic for a host and a listener against the real backend. It is skipped unless `SW_LIVE_API` is set:

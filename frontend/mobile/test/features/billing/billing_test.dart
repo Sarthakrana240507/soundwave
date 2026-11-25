@@ -174,6 +174,34 @@ void main() {
       expect(c.state.me!.cancelsAtPeriodEnd, isFalse);
     });
 
+    test('demo mode: the practice page (plain http, API-hosted) may be opened in a debug build, but ONLY that page', () async {
+      repo.mine = const MySubscription(plan: 'free', checkoutPlans: ['premium'], manage: 'cancel', demo: true);
+      repo.checkoutUrl = Uri.parse('http://10.0.2.2:4000/__demo/razorpay/pay/sub_Demo123');
+      final c = make();
+      await c.load();
+      await c.subscribe('premium');
+      expect(opener.opened.single.path, '/__demo/razorpay/pay/sub_Demo123');
+      opener.opened.clear();
+      repo.checkoutUrl = Uri.parse('http://evil.example.com/pay'); // any other http page is still refused in demo mode
+      await c.subscribe('premium');
+      expect(opener.opened, isEmpty);
+      expect(c.state.notice, isNotNull);
+    });
+
+    test('without demo mode, even the demo page path over http is refused', () async {
+      repo.checkoutUrl = Uri.parse('http://10.0.2.2:4000/__demo/razorpay/pay/sub_Demo123');
+      final c = make();
+      await c.load();
+      await c.subscribe('premium');
+      expect(opener.opened, isEmpty);
+    });
+
+    test('isDemoPaymentUrl matches only the practice page path, never a provider URL', () {
+      expect(isDemoPaymentUrl(Uri.parse('http://localhost:4000/__demo/razorpay/pay/sub_x')), isTrue);
+      expect(isDemoPaymentUrl(Uri.parse('https://rzp.io/i/abc')), isFalse);
+      expect(isDemoPaymentUrl(Uri.parse('https://checkout.stripe.com/c/pay/cs_1')), isFalse);
+    });
+
     test('manage billing opens the portal', () async {
       repo.mine = MySubscription(plan: 'premium', status: 'active', currentPeriodEnd: DateTime.utc(2030));
       final c = make();
@@ -317,6 +345,18 @@ void main() {
       expect(repo.calls, contains('cancel'));
       expect(find.text('Ends 2030-01-01'), findsOneWidget); // the button is replaced once cancellation is scheduled
       expect(find.text('Cancel subscription'), findsNothing);
+    });
+
+    testWidgets('demo mode is announced on the plans screen; real payments show no such notice', (t) async {
+      repo.mine = const MySubscription(plan: 'free', checkoutPlans: ['premium'], manage: 'cancel', demo: true);
+      await open(t);
+      expect(find.textContaining('Demo payments'), findsOneWidget);
+      expect(find.textContaining('No real payment is made'), findsOneWidget);
+    });
+
+    testWidgets('no demo notice for real payments', (t) async {
+      await open(t);
+      expect(find.textContaining('Demo payments'), findsNothing);
     });
 
     testWidgets('an overdue payment is flagged', (t) async {

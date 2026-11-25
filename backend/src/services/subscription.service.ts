@@ -144,7 +144,7 @@ export const subscriptionService = {
       entitlements: entitlementsFor(user.plan),
       checkoutPlans: billingService.availablePlans(),
       // How the customer manages a paid plan: Stripe's hosted portal, or (Razorpay has none) an in-app cancel. null = nothing to manage.
-      billing: { provider: billingService.provider(), currency: billingService.currency(), manage: billingService.provider() === 'razorpay' ? 'cancel' : billingService.provider() === 'stripe' ? 'portal' : null },
+      billing: { demo: env.PAYMENT_DEMO === 'true', provider: billingService.provider(), currency: billingService.currency(), manage: billingService.provider() === 'razorpay' ? 'cancel' : billingService.provider() === 'stripe' ? 'portal' : null },
       subscription: sub ? { status: sub.status, provider: sub.provider, currentPeriodEnd: sub.currentPeriodEnd ?? null, cancelsAtPeriodEnd: !!sub.cancelRequestedAt } : null,
     };
   },

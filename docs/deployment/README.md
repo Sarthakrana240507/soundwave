@@ -85,6 +85,10 @@ Optional demo content (synthetic CC0 audio, **not for production data**):
 
 SoundWave sells subscriptions through **Razorpay** (India: INR, UPI AutoPay, cards, netbanking) or **Stripe** (where Stripe is available). `PAYMENT_PROVIDER` picks one; left blank it uses Razorpay if its keys are set, else Stripe, else payments stay off (the apps say "not available yet" instead of faking it). Plans change **only** when a verified webhook arrives (idempotent, out-of-order safe).
 
+### Demo payments (no account needed; development only)
+
+`PAYMENT_DEMO=true` runs a built-in imitation of Razorpay (a practice payment page plus a stand-in API) so the whole flow can be tried without keys: see the README. It simulates money only, labels every page and both apps as a demo, and **the API refuses to start with it when `NODE_ENV=production`** (it is not in `docker/.env.example` or the compose file on purpose). It overrides any real Razorpay keys while on, so real credentials are never used with it.
+
 ### Razorpay (default for India)
 
 1. In the Razorpay dashboard (start in **Test mode**) generate API keys. Put `RAZORPAY_KEY_ID` (`rzp_test_…`) and `RAZORPAY_KEY_SECRET` in `docker/.env`.

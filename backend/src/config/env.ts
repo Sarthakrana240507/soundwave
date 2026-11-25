@@ -33,6 +33,9 @@ const schema = z.object({
   STREAM_URL_SECRET: z.string().min(32, 'STREAM_URL_SECRET must be at least 32 characters'),
   // Which provider sells subscriptions. Unset = Razorpay if its keys are set, else Stripe if its key is set, else payments are off.
   PAYMENT_PROVIDER: z.enum(['razorpay', 'stripe']).optional(),
+  // DEMO payments: a built-in imitation of Razorpay's hosted page and API so the whole purchase flow can be tried with no account.
+  // Simulated money only; never contacts Razorpay; the server refuses to start with this on in production.
+  PAYMENT_DEMO: z.enum(['true', 'false']).default('false'),
   // Razorpay (India: INR, UPI/cards/netbanking). Webhook secret is the one you set on the webhook in the Razorpay dashboard.
   RAZORPAY_KEY_ID: z.string().min(8).optional(),
   RAZORPAY_KEY_SECRET: z.string().min(8).optional(),
@@ -79,6 +82,17 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Invalid environment configuration:\n${issues}`);
   }
   const env = parsed.data;
+  if (env.PAYMENT_DEMO === 'true') {
+    if (env.NODE_ENV === 'production') throw new Error('Refusing to start: PAYMENT_DEMO=true simulates payments and must never run in production');
+    // Zero-setup demo: fixed, obviously fake credentials and plan ids, used only against the built-in imitation.
+    env.PAYMENT_PROVIDER = 'razorpay';
+    env.RAZORPAY_KEY_ID = 'rzp_test_DEMODEMODEMO01';
+    env.RAZORPAY_KEY_SECRET = 'demo-key-secret-not-real-0001';
+    env.RAZORPAY_WEBHOOK_SECRET = 'demo-webhook-secret-not-real-0001';
+    env.RAZORPAY_PLAN_PREMIUM = 'plan_DemoPremium';
+    env.RAZORPAY_PLAN_FAMILY = 'plan_DemoFamily';
+    env.RAZORPAY_PLAN_STUDENT = 'plan_DemoStudent';
+  }
   if (env.NODE_ENV === 'production' && env.CORS_ORIGINS.includes('*')) {
     throw new Error('CORS_ORIGINS must not contain a wildcard in production');
   }

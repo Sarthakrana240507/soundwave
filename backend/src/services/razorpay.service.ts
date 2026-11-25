@@ -12,7 +12,9 @@ import { paymentHttp as http } from './paymentHttp.js';
  */
 export type PaidPlan = 'premium' | 'family' | 'student';
 
-const API = 'https://api.razorpay.com';
+export const isDemo = () => env.PAYMENT_DEMO === 'true';
+/** Real Razorpay, or in demo mode this server's own imitation of it (called over HTTP exactly like the real one). */
+const apiBase = () => (isDemo() ? `http://127.0.0.1:${env.PORT}/__demo/razorpay` : 'https://api.razorpay.com');
 const CHECKOUT_REUSE_MS = 60 * 60_000; // a pending hosted page is reused for an hour, then a fresh one is made
 const planIdFor = (plan: PaidPlan) => ({ premium: env.RAZORPAY_PLAN_PREMIUM, family: env.RAZORPAY_PLAN_FAMILY, student: env.RAZORPAY_PLAN_STUDENT })[plan];
 
@@ -25,7 +27,7 @@ async function rzp(method: 'GET' | 'POST', path: string, body?: Record<string, u
   const auth = creds();
   let res;
   try {
-    res = await http(`${API}${path}`, { method, headers: { authorization: `Basic ${auth}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : '' });
+    res = await http(`${apiBase()}${path}`, { method, headers: { authorization: `Basic ${auth}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : '' });
   } catch (err) {
     logger.error({ err: (err as Error).message, path }, 'Payment provider unreachable');
     throw new AppError(502, 'PAYMENT_PROVIDER_ERROR', 'The payment provider is unavailable. Try again shortly.');
@@ -44,6 +46,8 @@ function safeUrl(url: unknown): string {
   try {
     const u = new URL(String(url));
     if (u.protocol === 'https:' && (u.hostname === 'rzp.io' || u.hostname === 'razorpay.com' || u.hostname.endsWith('.razorpay.com'))) return u.toString();
+    // Demo mode only: the simulated hosted page is served by this API itself.
+    if (isDemo() && u.origin === new URL(env.API_BASE_URL).origin && u.pathname.startsWith('/__demo/razorpay/pay/')) return u.toString();
   } catch { /* fall through */ }
   logger.error('Payment provider returned an unexpected URL');
   throw new AppError(502, 'PAYMENT_PROVIDER_ERROR', 'We could not start the payment. Try again shortly.');

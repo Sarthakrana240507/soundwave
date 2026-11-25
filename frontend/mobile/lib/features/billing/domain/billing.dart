@@ -1,5 +1,8 @@
 import 'package:equatable/equatable.dart';
 
+/// The built-in practice payment page (demo mode). Matched by path so a real provider's URL can never be mistaken for it.
+bool isDemoPaymentUrl(Uri url) => url.path.startsWith('/__demo/razorpay/pay/');
+
 class PlanEntitlements extends Equatable {
   const PlanEntitlements({
     this.offlineDownloads = false,
@@ -58,6 +61,7 @@ class MySubscription extends Equatable {
     this.currentPeriodEnd,
     this.manage = 'portal',
     this.cancelsAtPeriodEnd = false,
+    this.demo = false,
   });
   final String plan;
 
@@ -72,11 +76,14 @@ class MySubscription extends Equatable {
   /// The customer already asked to stop renewal; the plan runs to [currentPeriodEnd].
   final bool cancelsAtPeriodEnd;
 
+  /// The server is in DEMO payments mode: purchases are simulated, nothing real is charged.
+  final bool demo;
+
   /// A paid subscription with the payment provider (as opposed to a free plan or an admin-granted one).
   bool get hasBilling => plan != 'free' && status != null;
 
   @override
-  List<Object?> get props => [plan, checkoutPlans, status, currentPeriodEnd, manage, cancelsAtPeriodEnd];
+  List<Object?> get props => [plan, checkoutPlans, status, currentPeriodEnd, manage, cancelsAtPeriodEnd, demo];
 }
 
 abstract class BillingRepository {

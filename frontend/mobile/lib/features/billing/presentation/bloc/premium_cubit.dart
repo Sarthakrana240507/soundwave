@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/error/app_exception.dart';
@@ -98,7 +99,9 @@ class PremiumCubit extends Cubit<PremiumState> {
     try {
       final url = await getUrl();
       // Only ever open an https page; the server already restricts this to the provider's domain, this is the second lock.
-      if (url.scheme != 'https') throw const AppException('BAD_URL', 'The payment page could not be opened.');
+      // Plain http is allowed for exactly one thing: the demo mode's practice page, and never in a release build.
+      final demoPage = !kReleaseMode && state.me?.demo == true && url.scheme == 'http' && isDemoPaymentUrl(url);
+      if (url.scheme != 'https' && !demoPage) throw const AppException('BAD_URL', 'The payment page could not be opened.');
       if (!await _opener.open(url)) throw const AppException('CANNOT_OPEN', "Couldn't open the browser to complete the payment.");
     } catch (e) {
       final err = AppException.from(e);

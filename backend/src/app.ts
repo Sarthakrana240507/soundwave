@@ -13,6 +13,7 @@ import { makeLimiter } from './middlewares/rateLimit.js';
 import { requestId } from './middlewares/requestId.js';
 import { apiRouter } from './routes/index.js';
 import { paymentWebhook, razorpayWebhook } from './routes/ops.routes.js';
+import { razorpayDemoRouter } from './demo/razorpayDemo.js';
 import { logger } from './utils/logger.js';
 
 /** `rateLimitPerMinute` overrides the configured limit (tests use a small one to exercise the limiter). */
@@ -37,6 +38,11 @@ export function createApp(opts: { rateLimitPerMinute?: number } = {}) {
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(noSqlSanitize);
+  // DEMO payments (PAYMENT_DEMO=true; the config refuses it in production): an imitation of Razorpay's API and hosted page.
+  if (env.PAYMENT_DEMO === 'true' && !isProd) {
+    logger.warn('PAYMENT_DEMO is ON: purchases are simulated. No real payment provider is contacted.');
+    app.use('/__demo/razorpay', razorpayDemoRouter());
+  }
   app.use('/api/v1', makeLimiter({ name: 'global', windowMs: 60_000, limit: opts.rateLimitPerMinute ?? (env.NODE_ENV === 'test' ? 10_000 : env.RATE_LIMIT_PER_MINUTE), message: 'Too many requests' }));
 
 

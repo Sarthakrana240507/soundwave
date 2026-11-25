@@ -15,6 +15,7 @@ export default defineConfig({
       // the real backend (Express + Socket.IO + Mongo) with an in-memory DB and a fake identity provider
       command: 'npx tsx tests/e2e/server.ts',
       cwd: '../../backend',
+      env: { PAYMENT_DEMO: 'true' }, // the practice payment provider, so the purchase flow is testable end to end
       url: 'http://localhost:4000/api/v1/health/live',
       reuseExistingServer: false,
       timeout: 120_000,
