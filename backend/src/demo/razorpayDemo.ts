@@ -64,6 +64,13 @@ button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:12px 16p
 
 export function razorpayDemoRouter(): Router {
   const r = Router();
+  // The API's normal CSP carries `upgrade-insecure-requests`: on a plain-http demo page reached by LAN address or from the Android
+  // emulator (10.0.2.2) the browser would turn every form submit into https and fail silently. These pages need only inline styles
+  // and same-origin forms, so they get their own minimal policy.
+  r.use((_req, res, next) => {
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    next();
+  });
   r.use(express.json({ limit: '10kb' }));
   r.use(express.urlencoded({ extended: false, limit: '10kb' }));
 

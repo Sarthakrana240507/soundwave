@@ -63,6 +63,18 @@ describe('demo payments mode', () => {
     expect(await planOf(u.user._id)).toBe('free'); // opening the page grants nothing
   });
 
+  it('the practice pages carry a CSP that lets their forms work over plain http on a LAN address or emulator (no upgrade-insecure-requests)', async () => {
+    const u = await makeUser();
+    const url = (await checkout(u.auth)).body.data.url as string;
+    const res = await request(app).get(pathOf(url));
+    const csp = res.headers['content-security-policy']!;
+    expect(csp).toContain("form-action 'self'");
+    expect(csp).not.toContain('upgrade-insecure-requests'); // it made form posts silently fail over http://10.0.2.2
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).not.toMatch(/script-src/); // no scripts at all (default-src 'none')
+    expect((await request(app).get('/api/v1/health/live')).headers['content-security-policy']).toContain('upgrade-insecure-requests'); // the API's own policy is unchanged
+  });
+
   it('paying (simulated) goes through the real webhook handler: authenticated, activated, charged -> Premium with a period end', async () => {
     const u = await makeUser();
     const url = (await checkout(u.auth)).body.data.url as string;
