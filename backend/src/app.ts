@@ -12,7 +12,7 @@ import { noSqlSanitize } from './middlewares/sanitize.js';
 import { makeLimiter } from './middlewares/rateLimit.js';
 import { requestId } from './middlewares/requestId.js';
 import { apiRouter } from './routes/index.js';
-import { paymentWebhook } from './routes/ops.routes.js';
+import { paymentWebhook, razorpayWebhook } from './routes/ops.routes.js';
 import { logger } from './utils/logger.js';
 
 /** `rateLimitPerMinute` overrides the configured limit (tests use a small one to exercise the limiter). */
@@ -33,6 +33,7 @@ export function createApp(opts: { rateLimitPerMinute?: number } = {}) {
   app.use(compression());
   // Webhook needs the raw bytes for signature verification, so it is mounted before the JSON parser.
   app.post('/api/v1/webhooks/payments', ...paymentWebhook);
+  app.post('/api/v1/webhooks/razorpay', ...razorpayWebhook);
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(noSqlSanitize);

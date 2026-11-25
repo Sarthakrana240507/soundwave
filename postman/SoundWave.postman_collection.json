@@ -4922,6 +4922,37 @@
               ]
             }
           }
+        },
+        {
+          "name": "POST /subscriptions/cancel",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/subscriptions/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "subscriptions",
+                "cancel"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -5254,7 +5285,32 @@
               "query": [],
               "variable": []
             },
-            "description": "Raw-body webhook; HMAC-SHA256 over `${t}.${body}` in the `stripe-signature` header (5 min tolerance). Idempotent by event id.",
+            "description": "Raw-body webhook; HMAC-SHA256 over `${t}.${body}` in the `stripe-signature` header (5 min tolerance; several v1 signatures accepted during secret rotation). Idempotent by event id.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "POST /webhooks/razorpay",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/webhooks/razorpay",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "razorpay"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Raw-body Razorpay webhook; hex HMAC-SHA256 of the body in the `x-razorpay-signature` header (no timestamp, so replays are neutralised by the `x-razorpay-event-id` idempotency check and event ordering). Handles `subscription.*` events.",
             "auth": {
               "type": "noauth"
             }

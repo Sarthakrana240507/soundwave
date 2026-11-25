@@ -3,13 +3,12 @@ import { Subscription, User } from '../models/index.js';
 import { AppError, notFound } from '../utils/errors.js';
 import { logger } from '../utils/logger.js';
 import type { Plan } from './entitlement.service.js';
+import { paymentHttp as http } from './paymentHttp.js';
+import { razorpayService } from './razorpay.service.js';
+
+export { setPaymentHttp, type Http } from './paymentHttp.js';
 
 export type PaidPlan = Exclude<Plan, 'free'>;
-
-/** Minimal fetch shape so tests can inject a fake provider; production uses the global fetch. */
-export type Http = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ status: number; json: () => Promise<unknown> }>;
-let http: Http = (url, init) => fetch(url, init);
-export const setPaymentHttp = (h: Http | null) => { http = h ?? ((url, init) => fetch(url, init)); };
 
 const STRIPE = 'https://api.stripe.com';
 const priceFor = (plan: PaidPlan) => ({ premium: env.STRIPE_PRICE_PREMIUM, family: env.STRIPE_PRICE_FAMILY, student: env.STRIPE_PRICE_STUDENT })[plan];
@@ -56,8 +55,22 @@ function safeUrl(url: unknown): string {
   throw new AppError(502, 'PAYMENT_PROVIDER_ERROR', 'We could not start the payment. Try again shortly.');
 }
 
+export type PaymentProvider = 'razorpay' | 'stripe';
+
+/** Which provider sells subscriptions: PAYMENT_PROVIDER if set, else whichever has credentials (Razorpay first), else none. */
+const activeProvider = (): PaymentProvider | null => {
+  if (env.PAYMENT_PROVIDER) return env.PAYMENT_PROVIDER;
+  if (razorpayService.configured()) return 'razorpay';
+  if (env.STRIPE_SECRET_KEY) return 'stripe';
+  return null;
+};
+
 export const billingService = {
-  configured: () => !!env.STRIPE_SECRET_KEY,
+  provider: activeProvider,
+  configured: () => activeProvider() !== null,
+
+  /** Currency the plans are sold in. Razorpay sells in INR; Stripe prices are configured in the Stripe dashboard (shown as USD). */
+  currency: (): 'INR' | 'USD' => (activeProvider() === 'razorpay' ? 'INR' : 'USD'),
 
   /** Which plan a Stripe price id belongs to (from server config), or undefined if it is not one of ours. */
   planForPrice(priceId: string | undefined): PaidPlan | undefined {
@@ -67,6 +80,8 @@ export const billingService = {
 
   /** Plans that can really be bought right now. Clients enable "Subscribe" from this, so it never promises what would fail. */
   availablePlans(): PaidPlan[] {
+    if (activeProvider() === 'razorpay') return razorpayService.availablePlans();
+    if (activeProvider() !== 'stripe') return [];
     if (!env.STRIPE_SECRET_KEY || !env.CHECKOUT_SUCCESS_URL || !env.CHECKOUT_CANCEL_URL) return [];
     return (['premium', 'family', 'student'] as const).filter((p) => !!priceFor(p));
   },
@@ -76,6 +91,7 @@ export const billingService = {
    * and the plan itself only changes later, when the signed webhook arrives.
    */
   async createCheckout(userId: string, plan: PaidPlan) {
+    if (activeProvider() === 'razorpay') return razorpayService.createCheckout(userId, plan);
     requireConfigured();
     const price = priceFor(plan);
     if (!price || !env.CHECKOUT_SUCCESS_URL || !env.CHECKOUT_CANCEL_URL) throw new AppError(503, 'PLAN_UNAVAILABLE', 'This plan is not available for purchase yet');
@@ -111,11 +127,18 @@ export const billingService = {
 
   /** Stripe's hosted page to change card, switch plan or cancel. Needs a customer id learned from a verified webhook. */
   async createPortal(userId: string) {
+    if (activeProvider() === 'razorpay') throw new AppError(404, 'NO_PORTAL', 'There is no billing portal. Use "Cancel subscription" to stop renewal.');
     requireConfigured();
     if (!env.BILLING_RETURN_URL) throw new AppError(503, 'PLAN_UNAVAILABLE', 'Billing management is not available yet');
     const sub = await Subscription.findOne({ userId, provider: 'stripe', providerCustomerId: { $exists: true } }).sort({ updatedAt: -1 }).select('providerCustomerId').lean();
     if (!sub?.providerCustomerId) throw new AppError(404, 'NO_BILLING_ACCOUNT', 'You do not have a paid subscription to manage');
     const session = await stripePost('/v1/billing_portal/sessions', { customer: sub.providerCustomerId, return_url: env.BILLING_RETURN_URL });
     return { url: safeUrl(session.url) };
+  },
+
+  /** Stop renewal (Razorpay). With Stripe, cancelling is done in its billing portal. */
+  async cancel(userId: string) {
+    if (activeProvider() === 'razorpay') return razorpayService.cancel(userId);
+    throw new AppError(404, 'NO_CANCEL', 'Manage your subscription from the billing portal.');
   },
 };

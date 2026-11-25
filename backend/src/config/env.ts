@@ -31,6 +31,15 @@ const schema = z.object({
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
   STREAM_URL_SECRET: z.string().min(32, 'STREAM_URL_SECRET must be at least 32 characters'),
+  // Which provider sells subscriptions. Unset = Razorpay if its keys are set, else Stripe if its key is set, else payments are off.
+  PAYMENT_PROVIDER: z.enum(['razorpay', 'stripe']).optional(),
+  // Razorpay (India: INR, UPI/cards/netbanking). Webhook secret is the one you set on the webhook in the Razorpay dashboard.
+  RAZORPAY_KEY_ID: z.string().min(8).optional(),
+  RAZORPAY_KEY_SECRET: z.string().min(8).optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().min(16).optional(),
+  RAZORPAY_PLAN_PREMIUM: z.string().optional(), // Razorpay plan ids (plan_...), one per plan
+  RAZORPAY_PLAN_FAMILY: z.string().optional(),
+  RAZORPAY_PLAN_STUDENT: z.string().optional(),
   PAYMENT_WEBHOOK_SECRET: z.string().min(16).optional(),
   // Checkout (Stripe). All optional: without STRIPE_SECRET_KEY the checkout endpoints answer 503 PAYMENTS_NOT_CONFIGURED.
   STRIPE_SECRET_KEY: z.string().min(8).optional(),
@@ -73,6 +82,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (env.NODE_ENV === 'production' && env.CORS_ORIGINS.includes('*')) {
     throw new Error('CORS_ORIGINS must not contain a wildcard in production');
   }
+  if (!!env.RAZORPAY_KEY_ID !== !!env.RAZORPAY_KEY_SECRET) throw new Error('Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither');
+  if (env.PAYMENT_PROVIDER === 'razorpay' && !env.RAZORPAY_KEY_ID) throw new Error('PAYMENT_PROVIDER=razorpay needs RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET');
+  if (env.PAYMENT_PROVIDER === 'stripe' && !env.STRIPE_SECRET_KEY) throw new Error('PAYMENT_PROVIDER=stripe needs STRIPE_SECRET_KEY');
   if (env.STORAGE_DRIVER === 's3') {
     const missing = (['S3_BUCKET', 'S3_REGION'] as const).filter((k) => !env[k]);
     if (missing.length) throw new Error(`STORAGE_DRIVER=s3 needs: ${missing.join(', ')}`);

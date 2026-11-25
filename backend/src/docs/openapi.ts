@@ -26,6 +26,7 @@ export function collectRoutes(): RouteInfo[] {
   for (const [prefix, router] of mounts) walk(router, `/api/v1${prefix}`, []);
   // routes mounted directly on the app (outside apiRouter) are listed explicitly
   out.push({ method: 'post', path: '/api/v1/webhooks/payments', handlers: [{ __auth: 'webhook-signature' }] });
+  out.push({ method: 'post', path: '/api/v1/webhooks/razorpay', handlers: [{ __auth: 'webhook-signature' }] });
   return out;
 }
 
@@ -76,7 +77,8 @@ export function buildOpenApi() {
     };
     if (auth === 'bearer') op.security = [{ bearerAuth: [] }];
     else if (auth === 'bearer-or-signed') { op.security = [{ bearerAuth: [] }, { signedUrl: [] }]; op.description = 'Supports HTTP Range. Authorise with a Bearer token or a short-lived signed URL from GET /songs/{id}/stream-url.'; }
-    else if (auth === 'webhook-signature') { op.security = [{ webhookSignature: [] }]; op.description = 'Raw-body webhook; HMAC-SHA256 over `${t}.${body}` in the `stripe-signature` header (5 min tolerance). Idempotent by event id.'; }
+    else if (auth === 'webhook-signature' && oasPath.endsWith('/razorpay')) { op.security = [{ razorpaySignature: [] }]; op.description = 'Raw-body Razorpay webhook; hex HMAC-SHA256 of the body in the `x-razorpay-signature` header (no timestamp, so replays are neutralised by the `x-razorpay-event-id` idempotency check and event ordering). Handles `subscription.*` events.'; }
+    else if (auth === 'webhook-signature') { op.security = [{ webhookSignature: [] }]; op.description = 'Raw-body webhook; HMAC-SHA256 over `${t}.${body}` in the `stripe-signature` header (5 min tolerance; several v1 signatures accepted during secret rotation). Idempotent by event id.'; }
     if (roles.length) op.description = `${op.description ? op.description + ' ' : ''}Requires role: ${[...new Set(roles)].join(' or ')}.`;
 
     if (sch.body || multipartOf(r)) {
@@ -108,6 +110,7 @@ export function buildOpenApi() {
         bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Short-lived access token from /auth/login or /auth/refresh' },
         signedUrl: { type: 'apiKey', in: 'query', name: 'sig', description: 'Signed stream URL parameters (uid, exp, sig)' },
         webhookSignature: { type: 'apiKey', in: 'header', name: 'stripe-signature' },
+        razorpaySignature: { type: 'apiKey', in: 'header', name: 'x-razorpay-signature' },
       },
       schemas: {
         SuccessEnvelope: { type: 'object', required: ['success', 'data'], properties: { success: { const: true }, data: {}, meta: { type: 'object', properties: { nextCursor: { type: ['string', 'null'] }, limit: { type: 'integer' } } } } },

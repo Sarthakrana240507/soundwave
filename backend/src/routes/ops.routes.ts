@@ -14,6 +14,7 @@ subscriptionsRouter.get('/plans', p.plans);
 subscriptionsRouter.get('/me', p.mySubscription);
 subscriptionsRouter.post('/checkout', validate({ body: v.checkoutBody }), p.checkout);
 subscriptionsRouter.post('/portal', p.portal);
+subscriptionsRouter.post('/cancel', p.cancelSubscription);
 
 export const reportsRouter = Router();
 reportsRouter.use(authenticate);
@@ -50,6 +51,15 @@ export const paymentWebhook = [
   express.raw({ type: '*/*', limit: '100kb' }),
   asyncHandler(async (req, res) => {
     const result = await subscriptionService.handleWebhook(req.body as Buffer, req.header('stripe-signature'));
+    res.json({ received: true, ...result });
+  }),
+];
+
+/** Razorpay's webhook: same raw-body rule, its own signature header and event-id header. */
+export const razorpayWebhook = [
+  express.raw({ type: '*/*', limit: '100kb' }),
+  asyncHandler(async (req, res) => {
+    const result = await subscriptionService.handleRazorpayWebhook(req.body as Buffer, req.header('x-razorpay-signature'), req.header('x-razorpay-event-id'));
     res.json({ received: true, ...result });
   }),
 ];

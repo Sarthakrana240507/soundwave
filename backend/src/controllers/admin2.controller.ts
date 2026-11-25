@@ -55,5 +55,6 @@ export const publicOpsController = {
   mySubscription: asyncHandler(async (req, res) => ok(res, await sub.me(uid(req)))),
   checkout: asyncHandler(async (req, res) => ok(res, await billing.createCheckout(uid(req), b<z.infer<typeof v.checkoutBody>>(req).plan))),
   portal: asyncHandler(async (req, res) => ok(res, await billing.createPortal(uid(req)))),
+  cancelSubscription: asyncHandler(async (req, res) => ok(res, await billing.cancel(uid(req)))),
   artistAnalytics: asyncHandler(async (req, res) => ok(res, await a.artistAnalytics(uid(req), q<z.infer<typeof v.analyticsQuery>>(req).days))),
 };
