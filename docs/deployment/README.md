@@ -145,7 +145,17 @@ flutter build apk --release \
 
 Without the Firebase values the app still runs, but sign-in and push report that they are not configured.
 
-Known gaps: the Android **release** build still signs with the debug key (set up your own keystore before publishing), cleartext HTTP is enabled **only** in the debug manifest, and iOS has never been built (it needs a Mac with Xcode, CocoaPods and an Apple developer account; push also needs an APNs key uploaded to Firebase). The debug APK builds in CI.
+**Release signing (Android).** Create an upload key once and keep it, and its passwords, somewhere safe (a password manager plus an offline backup):
+
+```bash
+keytool -genkeypair -v -keystore ~/soundwave-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+cp frontend/mobile/android/key.properties.example frontend/mobile/android/key.properties   # git-ignored; fill in the path and passwords
+cd frontend/mobile && flutter build appbundle --release --dart-define=...                  # the .aab you upload to Play
+```
+
+In CI, set `SW_UPLOAD_STORE_FILE`, `SW_UPLOAD_STORE_PASSWORD`, `SW_UPLOAD_KEY_ALIAS` and `SW_UPLOAD_KEY_PASSWORD` instead of the file. Turn on **Play App Signing** when you create the app in the Play Console, so Google holds the real app-signing key and a lost upload key can be reset. Without a key, release builds fall back to the debug key and Gradle prints `WARNING: no upload key …`; Play rejects such builds. Verified: with a throwaway key the release APK is signed by exactly that certificate, and without one by the Android debug certificate (checked with `apksigner`).
+
+Known gaps: cleartext HTTP is enabled **only** in the debug manifest, and iOS has never been built (it needs a Mac with Xcode, CocoaPods and an Apple developer account; push also needs an APNs key uploaded to Firebase). The debug APK builds in CI.
 
 ## Troubleshooting
 

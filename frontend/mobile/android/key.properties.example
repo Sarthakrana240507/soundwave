@@ -1,0 +1,8 @@
+# Copy to android/key.properties (git-ignored) and fill in. Never commit the real file or the keystore.
+# Create an upload keystore once (keep it and its passwords somewhere safe; losing it means you can't update the app
+# unless you use Play App Signing, which you should):
+#   keytool -genkeypair -v -keystore ~/soundwave-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+storeFile=/Users/you/soundwave-upload.jks
+storePassword=
+keyAlias=upload
+keyPassword=
