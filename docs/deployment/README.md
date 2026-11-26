@@ -85,6 +85,10 @@ Optional demo content (synthetic CC0 audio, **not for production data**):
 
 SoundWave sells subscriptions through **Razorpay** (India: INR, UPI AutoPay, cards, netbanking) or **Stripe** (where Stripe is available). `PAYMENT_PROVIDER` picks one; left blank it uses Razorpay if its keys are set, else Stripe, else payments stay off (the apps say "not available yet" instead of faking it). Plans change **only** when a verified webhook arrives (idempotent, out-of-order safe).
 
+### Demo SMTP account (real SMTP, nothing delivered)
+
+`cd backend && npx tsx tests/e2e/smtp-demo-account.ts` creates a throwaway [Ethereal](https://ethereal.email) account and writes it into `backend/.env` (only if no SMTP is configured yet). It speaks real SMTP, so the app's actual mail code runs, but messages are never delivered: read them on ethereal.email. Check it with `npx tsx tests/e2e/smtp-live.ts`. Ethereal is a third-party service, so keep it to test sign-ups, and replace it with a real provider (Gmail App Password for small tests; Brevo, Amazon SES or Resend for real users, with SPF/DKIM on your domain) before launch.
+
 ### Demo mail and demo payments (no account needed; development only)
 
 `MAIL_DEMO=true` keeps outgoing email in an in-memory inbox page (`/__demo/mail`) instead of sending it: for development with no SMTP account. It has no login and shows everyone's email, so the API **refuses to start with it when `NODE_ENV=production`**; it is deliberately absent from `docker/.env.example` and the compose file.

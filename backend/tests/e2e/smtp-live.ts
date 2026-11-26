@@ -35,13 +35,15 @@ console.log(`Live SMTP check: ${env.SMTP_HOST}:${env.SMTP_PORT} as ${env.SMTP_US
 await step('connect, encrypt and log in', async () => { await transport.verify(); });
 await step('send a plain test email', async () => {
   const r = await transport.sendMail({ from: env.MAIL_FROM, to, subject: 'SoundWave SMTP test', text: `This is a test from SoundWave's SMTP check (${new Date().toISOString()}). If you can read it, email works.` });
-  return `accepted: ${r.accepted.length}, rejected: ${r.rejected.length}`;
+  const preview = nodemailer.getTestMessageUrl(r); // only for Ethereal (demo) accounts: where to read the message
+  return `accepted: ${r.accepted.length}, rejected: ${r.rejected.length}${preview ? `, read it at ${preview}` : ''}`;
 });
 await step('send the real verification email template (dummy link)', async () => {
   const m = templates.verification(to, 'SoundWave tester', 'https://example.com/this-is-a-test-link-from-the-smtp-check');
   const r = await transport.sendMail({ from: env.MAIL_FROM, ...m });
-  return `accepted: ${r.accepted.length}`;
+  const preview = nodemailer.getTestMessageUrl(r);
+  return `accepted: ${r.accepted.length}${preview ? `, read it at ${preview}` : ''}`;
 });
 transport.close();
-console.log(failed ? `\n${failed} step(s) FAILED` : `\nAll SMTP checks passed. Look in ${to}'s inbox (and spam folder) for 2 messages.`);
+console.log(failed ? `\n${failed} step(s) FAILED` : env.SMTP_HOST === 'smtp.ethereal.email' ? '\nAll SMTP checks passed (demo account: nothing was delivered; open the links above to read the messages).' : `\nAll SMTP checks passed. Look in ${to}'s inbox (and spam folder) for 2 messages.`);
 process.exit(failed ? 1 : 0);
