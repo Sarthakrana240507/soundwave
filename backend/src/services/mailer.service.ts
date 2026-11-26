@@ -22,8 +22,12 @@ class SmtpMailer implements Mailer {
     ? nodemailer.createTransport({
         host: env.SMTP_HOST,
         port: env.SMTP_PORT,
-        secure: env.SMTP_PORT === 465,
+        secure: env.SMTP_PORT === 465, // 465 = TLS from the first byte; 587 = STARTTLS, required below
+        requireTLS: env.SMTP_PORT !== 465 && env.SMTP_PORT !== 25, // never send the password over an unencrypted connection
         auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
+        connectionTimeout: 10_000, // a dead mail server must not hang a sign-up request
+        greetingTimeout: 10_000,
+        socketTimeout: 20_000,
       })
     : null;
 
